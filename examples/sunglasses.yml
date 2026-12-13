@@ -10,11 +10,11 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: sunglasses-dev/sunglasses-action@v1
         # with:
         #   paths: "README.md docs/ prompts/ .claude/"   # directories are walked
         #   fail-on-threat: true
         #   fail-on-incomplete: true   # fail when a file could not be read at all
         #   upload-sarif: true
-        #   version: "==0.5.6"         # empty installs the latest release at run time
+        #   version: ""                # the default is one named release; empty installs the newest

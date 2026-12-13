@@ -22,7 +22,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: sunglasses-dev/sunglasses-action@v1
 ```
 
@@ -83,8 +83,9 @@ Direct & indirect prompt injection · README / repo poisoning · MCP tool-metada
 - **100% local:** scanning runs entirely inside your runner. No payloads are sent anywhere — no account, no API key, no telemetry.
 - The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.36` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
 - The Action reads the scanner's JSON document rather than inferring meaning from the exit code alone, so a future change to the scanner's exit map degrades into an honest "could not classify" instead of a false accusation.
+- **Pull requests from forks:** GitHub gives a fork's pull request a read-only token, so the upload to the code-scanning tab cannot work there and the Action skips it. The scan itself still runs and a finding still fails the check; the job summary lists it.
 - **Dogfooding:** this repo's own `tests/fixtures/` contains deliberate injection samples, so a scan of this repository will flag them. Scope `paths` to exclude `tests/fixtures` when running the Action against itself.
-- `@v1` is a moving tag that tracks the latest v1.x. Pin a commit SHA if you need immutability; a pinned SHA does **not** move when we publish v1.1.
+- `@v1` is a moving tag that tracks the latest v1.x. Pin a commit SHA if you need immutability; a pinned SHA does **not** move when a new v1.x release is tagged.
 
 ## License
 
