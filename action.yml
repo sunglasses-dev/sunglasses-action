@@ -29,7 +29,7 @@ inputs:
   version:
     description: 'sunglasses version spec for pip. The default is one named release, so a new release reaches this Action only after the Action is updated to name it. Set "" to install the newest published release instead, or another spec such as "==0.6.30".'
     required: false
-    default: '==0.6.35'
+    default: '==0.6.36'
 
 runs:
   using: 'composite'

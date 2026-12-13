@@ -26,7 +26,7 @@ jobs:
         # user with an empty `version:` input actually gets. While the newest
         # release IS the pinned one these two legs are identical -- that is
         # expected, and the leg starts earning its keep the moment they differ.
-        scanner: ['sunglasses==0.6.35', 'sunglasses']
+        scanner: ['sunglasses==0.6.36', 'sunglasses']
         # Our gates run on a pinned image. Users who copy the README run on
         # `ubuntu-latest`, which moves to Ubuntu 26 from October 19, 2026, so one
         # extra leg tracks that label and tells us first if the Action breaks there.
