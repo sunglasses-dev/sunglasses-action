@@ -27,9 +27,9 @@ inputs:
     required: false
     default: '3.x'
   version:
-    description: 'sunglasses version spec for pip (e.g. "==0.5.6"). Empty installs the latest published release, so a new release reaches this Action the hour it lands — pin it if you need lockstep.'
+    description: 'sunglasses version spec for pip. The default is one named release, so a new release reaches this Action only after the Action is updated to name it. Set "" to install the newest published release instead, or another spec such as "==0.6.30".'
     required: false
-    default: ''
+    default: '==0.6.36'
 
 runs:
   using: 'composite'

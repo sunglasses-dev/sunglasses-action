@@ -2,6 +2,8 @@
 
 ## v1.1.0 — unreleased
 
+**The default scanner version is one named release.** The `version` input used to default to empty, which installed whatever was newest on PyPI at run time, so a release reached every workflow that uses this Action the hour it landed, before anyone here had run the Action against it. It now defaults to `==0.6.36`. Set `version: ''` to keep the old behaviour. A guard (`tests/pin_guard.py`) fails the build if the default is not a single `==X.Y.Z` release, if the README names a different one, or if the acceptance matrix's pinned leg is not the same release.
+
 **Why this release exists.** v1 inferred meaning from the scanner's exit code
 alone (`if [ "$code" -ne 0 ]` → "injection detected"). That matched the CLI
 contract it was written against, and stopped matching it when the scanner grew a

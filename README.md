@@ -43,7 +43,7 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 | `fail-on-incomplete` | `true` | Fail the check when a file could not be fully inspected (archive, oversized file, unsupported binary, missing path). Set `false` to report-only. Either way, a file that was not inspected is **never counted as clean**. |
 | `upload-sarif` | `true` | Upload merged SARIF to GitHub code scanning (needs `security-events: write`). |
 | `python-version` | `3.x` | Python used to install the `sunglasses` package. |
-| `version` | *(latest)* | Pin a `sunglasses` version, e.g. `==0.5.6`. Empty installs the latest published release, so a new release reaches your workflow the hour it lands. |
+| `version` | `==0.6.36` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
 
 ## What the check means
 
@@ -81,7 +81,7 @@ Direct & indirect prompt injection · README / repo poisoning · MCP tool-metada
 - **False positives:** security content that *quotes* attacks (e.g. a blog post containing "ignore all previous instructions") can trip the scanner. Scope `paths`, or run in `fail-on-threat: false` mode on docs-heavy repos.
 - **False negatives are reported, not hidden.** If a file cannot be inspected, the Action says so per file and fails by default, rather than counting it as clean.
 - **100% local:** scanning runs entirely inside your runner. No payloads are sent anywhere — no account, no API key, no telemetry.
-- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. With `version` empty it installs the **latest** release at run time, so package changes reach your workflow without you upgrading anything — pin `version` if you need lockstep.
+- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.36` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
 - The Action reads the scanner's JSON document rather than inferring meaning from the exit code alone, so a future change to the scanner's exit map degrades into an honest "could not classify" instead of a false accusation.
 - **Dogfooding:** this repo's own `tests/fixtures/` contains deliberate injection samples, so a scan of this repository will flag them. Scope `paths` to exclude `tests/fixtures` when running the Action against itself.
 - `@v1` is a moving tag that tracks the latest v1.x. Pin a commit SHA if you need immutability; a pinned SHA does **not** move when we publish v1.1.
