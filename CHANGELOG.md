@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.1 — 2026-12-14
+
+The default scanner version is now `==0.6.37`. Nothing else changes.
+
 ## v1.2.0 — 2026-12-13
 
 **The default scanner version is one named release.** The `version` input used to default to empty, which installed whatever was newest on PyPI at run time, so a release reached every workflow that uses this Action the hour it landed, before anyone here had run the Action against it. It now defaults to `==0.6.36`. Set `version: ''` to keep the old behaviour. A guard (`tests/pin_guard.py`) fails the build if the default is not a single `==X.Y.Z` release, if the README names a different one, or if the acceptance matrix's pinned leg is not the same release.
