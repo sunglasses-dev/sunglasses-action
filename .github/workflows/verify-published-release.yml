@@ -1,0 +1,36 @@
+# This check lives in a different repository from the release (sunglasses-dev/sunglasses-action),
+# so the identity that checks is not the identity that published: no id-token, no PyPI trust, no secrets, read-only.
+# It checks the newest release every 6 hours and on demand. A red run is the alarm; it changes nothing.
+name: verify-published-release
+on:
+  schedule: [{cron: '17 */6 * * *'}]
+  workflow_dispatch:
+    inputs:
+      version: {description: 'Version to check (empty = newest on PyPI)', required: false, default: ''}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  (same pin the release workflow uses)
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: {python-version: '3.12'}
+      - name: Newest version on PyPI, then the three checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ inputs.version }}
+        run: |
+          V="$WANT"
+          [ -n "$V" ] || V=$(python3 -c "import json,urllib.request as u; print(json.load(u.urlopen('https://pypi.org/pypi/sunglasses/json',timeout=30))['info']['version'])")
+          echo "checking sunglasses $V"
+          attempt=0
+          while :; do
+            attempt=$((attempt+1)); rc=0
+            bash scripts/verify_published.sh "$V" "$RUNNER_TEMP/v" || rc=$?
+            case "$rc" in 0) exit 0;; 1) echo "::error::PyPI serves something that does not match release v$V"; exit 1;; esac
+            [ "$attempt" -ge 5 ] && { echo "::error::could not measure v$V after $attempt tries"; exit 1; }
+            sleep 60
+          done
