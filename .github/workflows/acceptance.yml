@@ -51,3 +51,5 @@ jobs:
         run: pip show sunglasses | head -2
       - name: Run acceptance harness
         run: bash tests/run_tests.sh
+      - name: Run the grade rows, the last ones on the real scanner
+        run: REAL_SCANNER="$(command -v sunglasses)" bash tests/grade_tests.sh

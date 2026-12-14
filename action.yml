@@ -22,6 +22,22 @@ inputs:
     description: 'Upload merged SARIF to GitHub code scanning so findings appear inline on the PR. Requires security-events: write.'
     required: false
     default: 'true'
+  grade:
+    description: 'Set to "true" to also run `sunglasses grade` on grade-path and show its own text in the job summary. Needs a scanner version that has the grade command. A folder with nothing to grade fails the step.'
+    required: false
+    default: 'false'
+  grade-path:
+    description: 'The folder the grade reads (one path).'
+    required: false
+    default: '.'
+  fail-below:
+    description: 'One letter (A, B, C, D or F). The grade step fails when the letter is worse than this one, and, for A, B, C and D, also when the grade gives lines to read (Look first). Empty: the letter alone never fails the step.'
+    required: false
+    default: ''
+  grade-exclude:
+    description: 'Space-separated shell-style patterns, each passed to the grade as one --exclude.'
+    required: false
+    default: ''
   python-version:
     description: 'Python version used to install the sunglasses package.'
     required: false
@@ -55,6 +71,21 @@ runs:
         INPUT_FAIL_ON_THREAT: ${{ inputs.fail-on-threat }}
         INPUT_FAIL_ON_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
       run: bash "${{ github.action_path }}/entrypoint.sh"
+    - name: Check the grade input
+      if: ${{ inputs.grade != 'true' && inputs.grade != 'false' }}
+      shell: bash
+      run: |
+        echo "::error::grade must be true or false. The grade did not run."
+        exit 2
+    - name: Grade the folder
+      if: ${{ always() && inputs.grade == 'true' }}
+      shell: bash
+      env:
+        INPUT_GRADE_PATH: ${{ inputs.grade-path }}
+        INPUT_FAIL_BELOW: ${{ inputs.fail-below }}
+        INPUT_GRADE_EXCLUDE: ${{ inputs.grade-exclude }}
+        INPUT_FAIL_ON_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
+      run: bash "${{ github.action_path }}/grade.sh"
     - name: Upload SARIF to code scanning
       if: ${{ always() && inputs.upload-sarif == 'true' && hashFiles('sunglasses.sarif') != '' && github.event.pull_request.head.repo.fork != true }}
       uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3 (v3.39.3)

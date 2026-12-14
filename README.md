@@ -42,6 +42,10 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 | `fail-on-threat` | `true` | Fail the check when a finding is reported. Set `false` to report-only. |
 | `fail-on-incomplete` | `true` | Fail the check when a file could not be fully inspected (archive, oversized file, unsupported binary, missing path). Set `false` to report-only. Either way, a file that was not inspected is **never counted as clean**. |
 | `upload-sarif` | `true` | Upload merged SARIF to GitHub code scanning (needs `security-events: write`). |
+| `grade` | `false` | Set `true` to also grade the folder (see [Grade the folder](#grade-the-folder)). |
+| `grade-path` | `.` | The folder the grade reads. |
+| `fail-below` | *(empty)* | One letter: A, B, C, D or F. The grade step fails when the letter is worse than this one, and, for A, B, C and D, also when the grade gives lines to read. Empty: the letter alone never fails the step. |
+| `grade-exclude` | *(empty)* | Space-separated patterns of files or folders the grade leaves out. |
 | `python-version` | `3.x` | Python used to install the `sunglasses` package. |
 | `version` | `==0.6.41` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
 
@@ -71,6 +75,21 @@ A green check means *"every file we were asked to read, we read, and nothing fir
 ```
 
 Directories in `paths` are walked recursively. (In v1 they were silently dropped — `paths: "README.md docs/ prompts/"` scanned only `README.md` and still reported a green result, which is the kind of quiet under-coverage v1.1 exists to remove.)
+
+## Grade the folder
+
+```yaml
+      - uses: sunglasses-dev/sunglasses-action@v1
+        with:
+          grade: true
+```
+
+This also runs `sunglasses grade` (preview) on the folder and puts its own text in the job summary. The scan reads each file alone; the grade reads the folder: the instruction files, skills, agent settings and MCP configs, and the files that a name or a link in them leads to. It gives an A, a D, or no letter with the words **Look first** and the lines to read. An A means these checks found nothing to read. It does not mean the folder is safe.
+
+- `fail-below: D` fails the step when there are lines to read; `fail-below: A` also when the letter is a D. Without it the letter alone never fails the step.
+- When something in scope went unread, the step follows `fail-on-incomplete`, as the scan does.
+- A folder with no file for the grade to read fails the step. It never shows a letter.
+- The grade writes no comment on the pull request and needs no token.
 
 ## What it catches
 
