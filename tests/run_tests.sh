@@ -215,6 +215,23 @@ else
   check "SARIF written for a clean repo" "the upload step needs the file" 1
 fi
 
+# --------------------------------------------------------------------- 11 ---
+echo "[11] look-alike file names (a/b.md, a_b.md, 'a b.md') each reach the SARIF"
+LOOK="$(mktemp -d)"
+mkdir -p "$LOOK/a"
+cp "$HERE/fixtures/threat/README.md" "$LOOK/a/b.md"
+cp "$HERE/fixtures/threat/README.md" "$LOOK/a_b.md"
+cp "$HERE/fixtures/threat/README.md" "$LOOK/a b.md"
+run lookalike "$LOOK" - true true
+if [ -f "$LOOK/sunglasses.sarif" ]; then
+  seen="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(" ".join(sorted({l["physicalLocation"]["artifactLocation"]["uri"].replace(" ","%20") for r in d["runs"][0]["results"] for l in r["locations"]})))'             "$LOOK/sunglasses.sarif" 2>/dev/null)"
+  check "three threats counted" "all three files carry a finding"     "$(contains "$OUT" '3 with findings' && echo 0 || echo 1)"
+  check "SARIF has a result for each of the three files" "one alert must not overwrite another (saw: $seen)"     "$(contains "$seen" 'a/b.md' && contains "$seen" 'a_b.md' && contains "$seen" 'a%20b.md' && echo 0 || echo 1)"
+else
+  check "SARIF written for the look-alike names" "the upload step needs the file" 1
+fi
+rm -rf "$LOOK"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]

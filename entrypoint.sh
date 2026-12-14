@@ -149,8 +149,11 @@ while IFS= read -r f; do
       echo "::error file=$f::Sunglasses detected an agent-targeted injection in $f"
       # SARIF only for real findings. A file we could not inspect must never
       # arrive in the security tab as an alert -- see lib/merge_sarif.py.
-      safe_name="$(printf '%s' "$f" | tr '/ ' '__')"
-      "$SG_BIN" scan --file "$f" --output sarif > "$sarif_dir/$safe_name.sarif" 2>/dev/null < /dev/null || true
+      # The running threat count leads the name, so two different paths that
+      # flatten to the same text (a/b.md, a_b.md, "a b.md") can never share a
+      # file and overwrite each other's findings before the merge.
+      safe_name="$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120)"
+      "$SG_BIN" scan --file "$f" --output sarif > "$sarif_dir/$threats-$safe_name.sarif" 2>/dev/null < /dev/null || true
       {
         printf '<details><summary>⛔ <code>%s</code> — threat detected</summary>\n\n' "$f"
         printf '```\n'
