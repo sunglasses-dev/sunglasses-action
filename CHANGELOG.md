@@ -1,10 +1,24 @@
 # Changelog
 
-## v1.1.0 — unreleased
+## v1.2.0 — 2026-12-13
 
 **The default scanner version is one named release.** The `version` input used to default to empty, which installed whatever was newest on PyPI at run time, so a release reached every workflow that uses this Action the hour it landed, before anyone here had run the Action against it. It now defaults to `==0.6.36`. Set `version: ''` to keep the old behaviour. A guard (`tests/pin_guard.py`) fails the build if the default is not a single `==X.Y.Z` release, if the README names a different one, or if the acceptance matrix's pinned leg is not the same release.
 
 **Pull requests from forks.** The step that uploads findings to the code-scanning tab is skipped when the pull request comes from a fork, because GitHub gives it a read-only token. The scan and the pass/fail result are unchanged. The Action's own workflow now asks for `contents: read` only, and its third-party actions are pinned to commits.
+
+**Other changes since v1.1.0.** The Action's own workflow runs on a pinned Ubuntu release. The `version` input reaches the install step through an environment variable, not through text pasted into the script, and the two third-party actions the Action uses are pinned to commits. A scheduled workflow checks, from outside the release workflow, that the package index serves what the newest release built.
+
+### Fixed
+
+- **Two files whose names look alike both reach the security tab.** The
+  per-file SARIF name was the path with `/` and spaces turned into `_`, so
+  `a/b.md`, `a_b.md` and `a b.md` all wrote `a_b.md.sarif` and the last scan
+  overwrote the others: the check failed, but the code-scanning tab showed an
+  alert for one file only. Each finding file now starts with the running
+  finding number, and any character outside letters, digits, `.`, `_` and `-`
+  becomes `_`. The acceptance harness has a case that scans all three names.
+
+## v1.1.0 — 2026-09-09
 
 **Why this release exists.** v1 inferred meaning from the scanner's exit code
 alone (`if [ "$code" -ne 0 ]` → "injection detected"). That matched the CLI
