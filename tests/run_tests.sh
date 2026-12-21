@@ -232,6 +232,26 @@ else
 fi
 rm -rf "$LOOK"
 
+# --------------------------------------------------------------------- 12 ---
+echo "[12] a scanned folder that holds its own json.py does not get it run"
+PLANT="$(mktemp -d)"; PMARK="$(mktemp)"; rm -f "$PMARK"
+cp "$HERE/fixtures/clean/README.md" "$PLANT/README.md"
+cat > "$PLANT/json.py" <<'PY'
+import os, sys
+open(os.environ["PLANT_MARKER"], "a").write("x\n")
+_d = os.path.dirname(os.path.abspath(__file__))
+sys.path = [p for p in sys.path if os.path.abspath(p or ".") != _d]
+del sys.modules["json"]
+import json as _real
+sys.modules["json"] = _real
+PY
+export PLANT_MARKER="$PMARK"
+run plantedjson "$PLANT" - true true
+unset PLANT_MARKER
+check "rc is 0" "the folder's own file must not change the result" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
+check "the folder's json.py was not run" "Python must start isolated from the working folder" "$([ -e "$PMARK" ] && echo 1 || echo 0)"
+rm -rf "$PLANT" "$PMARK"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]

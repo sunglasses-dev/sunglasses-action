@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.2 — 2026-12-20
+
+The entrypoint starts Python isolated from the working folder at all five places it runs it (`python3 -I`). Results are unchanged. The acceptance harness has a case with a `json.py` in the scanned folder.
+
 ## v1.2.1 — 2026-12-14
 
 The default scanner version is now `==0.6.37`. Nothing else changes.
