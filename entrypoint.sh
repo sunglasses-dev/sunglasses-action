@@ -132,14 +132,14 @@ while IFS= read -r f; do
   out="$("$SG_BIN" scan --file "$f" --json 2>"$work/stderr" < /dev/null)"
   code=$?
 
-  verdict="$(printf '%s' "$out" | "$PY_BIN" "$HERE/lib/classify.py" "$code" "$f" 2>/dev/null)"
+  verdict="$(printf '%s' "$out" | "$PY_BIN" -I "$HERE/lib/classify.py" "$code" "$f" 2>/dev/null)"
   if [ -z "$verdict" ]; then
     verdict='{"kind":"error","reasons":["the Action could not classify the scanner output"],"detail":"","findings_count":0}'
   fi
 
-  kind="$(printf '%s' "$verdict" | "$PY_BIN" -c 'import json,sys;print(json.load(sys.stdin).get("kind","error"))' 2>/dev/null)"
-  reason="$(printf '%s' "$verdict" | "$PY_BIN" -c 'import json,sys;print("; ".join(json.load(sys.stdin).get("reasons") or []))' 2>/dev/null)"
-  detail="$(printf '%s' "$verdict" | "$PY_BIN" -c 'import json,sys;print(json.load(sys.stdin).get("detail",""))' 2>/dev/null)"
+  kind="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print(json.load(sys.stdin).get("kind","error"))' 2>/dev/null)"
+  reason="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print("; ".join(json.load(sys.stdin).get("reasons") or []))' 2>/dev/null)"
+  detail="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print(json.load(sys.stdin).get("detail",""))' 2>/dev/null)"
   [ -n "$kind" ] || kind="error"
 
   case "$kind" in
@@ -181,7 +181,7 @@ done < "$list"
 
 # A run with zero results (not an empty runs array) is what lets code scanning
 # clear alerts we reported on a previous commit.
-"$PY_BIN" "$HERE/lib/merge_sarif.py" "$sarif_dir" > sunglasses.sarif 2>/dev/null \
+"$PY_BIN" -I "$HERE/lib/merge_sarif.py" "$sarif_dir" > sunglasses.sarif 2>/dev/null \
   || printf '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Sunglasses","rules":[]}},"results":[]}]}' > sunglasses.sarif
 
 # ------------------------------------------------------------------ summary --
