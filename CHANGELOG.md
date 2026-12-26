@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.3 — 2026-12-26
+
+The default scanner version is now `==0.6.38`. The README says what the rules look for: set wordings, and a plain rewording can pass. Nothing else changes.
+
 ## v1.2.2 — 2026-12-20
 
 The entrypoint starts Python isolated from the working folder at all five places it runs it (`python3 -I`). Results are unchanged.
