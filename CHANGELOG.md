@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.4 — 2026-12-27
+
+The default scanner version is now `==0.6.39`: a rule found by a phrase is quoted with the phrase alone, and some logins on a matched line are cut from what the scan prints. No scan rule is added. Nothing else changes in the Action.
+
 ## v1.2.3 — 2026-12-26
 
 The default scanner version is now `==0.6.38`. The README says what the rules look for: set wordings, and a plain rewording can pass. Nothing else changes.
