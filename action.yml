@@ -11,7 +11,7 @@ inputs:
     required: false
     default: ''
   fail-on-threat:
-    description: 'Fail the check (non-zero exit) when a threat is found. Set to "false" to report only.'
+    description: 'Fail the check (non-zero exit) when a rule matches. An honest file can match too. Set to "false" to report only.'
     required: false
     default: 'true'
   fail-on-incomplete:

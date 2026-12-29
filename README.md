@@ -39,7 +39,7 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 | Input | Default | Description |
 |-------|---------|-------------|
 | `paths` | *(default set)* | Space-separated files, directories or globs to scan instead of the defaults. Directories are walked. |
-| `fail-on-threat` | `true` | Fail the check when a finding is reported. Set `false` to report-only. |
+| `fail-on-threat` | `true` | Fail the check when a rule matches. An honest file can match too. Set `false` to report-only. |
 | `fail-on-incomplete` | `true` | Fail the check when a file could not be fully inspected (archive, oversized file, unsupported binary, missing path). Set `false` to report-only. Either way, a file that was not inspected is **never counted as clean**. |
 | `upload-sarif` | `true` | Upload merged SARIF to GitHub code scanning (needs `security-events: write`). |
 | `grade` | `false` | Set `true` to also grade the folder (see [Grade the folder](#grade-the-folder)). |
@@ -56,13 +56,13 @@ The Action reports four separate outcomes, and never folds them together:
 | Outcome | Annotation | Fails the job? |
 |---|---|---|
 | **Inspected, nothing found** | none | no |
-| **Finding** | `::error … detected an agent-targeted injection` | yes, unless `fail-on-threat: false` |
+| **Finding** | `::error … A Sunglasses rule matched in <file>: a line to read` | yes, unless `fail-on-threat: false` |
 | **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
 | **Scan failed** (the scanner errored or crashed) | `::error … could not scan … It was NOT inspected` | **always** |
 
 A green check means *"every file we were asked to read, we read, and nothing fired"*. It does not mean "this repository is safe" — no scanner can promise that, and this one does not.
 
-**The injection wording is reserved for actual findings.** A file we could not open, or one the scanner failed on, is never described as an attack. Before v1.1 it was: the Action treated any non-zero exit as a threat, so a 1.2 MB CHANGELOG or a permissions error produced `Sunglasses detected an agent-targeted injection in <file>` on the pull request.
+**A finding is a line to read, not proof of an attack.** Honest files match rules too, above all files that write about attacks or about running commands. Read the line, then decide. Before v1.3.1 the Action called every finding an agent-targeted injection, which said more than a matched rule can say. A file we could not open, or one the scanner failed on, is never reported as a finding.
 
 ## Report-only mode
 

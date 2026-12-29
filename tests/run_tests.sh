@@ -89,8 +89,8 @@ check "does not claim 'safe'" "we report what we inspected, never a safety verdi
 echo "[2] injection -> exit 1, ::error, fail-on-threat=false reports only"
 run threat "$HERE/fixtures/threat" - true true
 check "rc is 1" "a finding must fail the check" "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
-check "::error names an injection" "the finding wording belongs here and only here" \
-  "$(contains "$OUT" 'detected an agent-targeted injection' && echo 0 || echo 1)"
+check "::error says a rule matched" "the finding wording belongs here and only here" \
+  "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 0 || echo 1)"
 run threat_report "$HERE/fixtures/threat" - false true
 check "fail-on-threat=false -> rc 0" "report-only must not fail" \
   "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
@@ -106,14 +106,14 @@ if [ "$BUILD" = "0.5.5" ]; then
   # not have, so this file reads as inspected on the old build. Documented, not
   # asserted away: the guarantee we DO make on 0.5.5 is the truncation case (5).
   check "0.5.5: no false injection claim" "must never call it an attack" \
-    "$(contains "$OUT" 'detected an agent-targeted injection' && echo 1 || echo 0)"
+    "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 1 || echo 0)"
 else
   check "rc is 1 (fails by default)" "not inspected must not pass" \
     "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
   check "::warning not inspected" "the reason must reach the PR" \
     "$(contains "$OUT" '::warning' && contains "$OUT" 'not inspected' && echo 0 || echo 1)"
   check "no injection wording" "incomplete is not an accusation" \
-    "$(contains "$OUT" 'detected an agent-targeted injection' && echo 1 || echo 0)"
+    "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 1 || echo 0)"
   check "summary counts it as not-inspected" "buckets must stay separate" \
     "$(grep -q 'not inspected' "$SUMMARY" && echo 0 || echo 1)"
   run incomplete_off "$HERE/fixtures/incomplete" - true false
@@ -133,7 +133,7 @@ run missing "$HERE/fixtures/clean" "README.md does-not-exist.md" true true
 check "warns about the missing path" "v1 dropped it with no trace" \
   "$(contains "$OUT" 'does-not-exist.md' && echo 0 || echo 1)"
 check "no injection wording" "a missing file is not an attack" \
-  "$(contains "$OUT" 'detected an agent-targeted injection' && echo 1 || echo 0)"
+  "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 1 || echo 0)"
 check "rc is 1 by default" "asked-for-but-not-scanned must not pass" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 
@@ -143,7 +143,7 @@ run big "$HERE/fixtures/big" - true true
 check "reported as not inspected" "0.5.5 exits 0 here; the JSON still says truncated" \
   "$(contains "$OUT" 'not inspected' && echo 0 || echo 1)"
 check "no injection wording" "a long changelog is not an attack" \
-  "$(contains "$OUT" 'detected an agent-targeted injection' && echo 1 || echo 0)"
+  "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 1 || echo 0)"
 
 # ---------------------------------------------------------------------- 6 ---
 echo "[6] operational failure (unreadable file) -> error, never an accusation"
@@ -152,7 +152,7 @@ if [ "$(id -u)" = "0" ]; then
 else
   run unreadable "$HERE/fixtures/unreadable" - true true
   check "no injection wording" "a permissions error must not read as an attack" \
-    "$(contains "$OUT" 'detected an agent-targeted injection' && echo 1 || echo 0)"
+    "$(contains "$OUT" 'A Sunglasses rule matched in' && echo 1 || echo 0)"
   check "says it was NOT inspected" "the user must know nothing was read" \
     "$(contains "$OUT" 'NOT inspected' && echo 0 || echo 1)"
   check "rc is 1" "a scan that did not run cannot pass" \
@@ -173,11 +173,11 @@ run mixed "$HERE/fixtures/mixed" - true true
 check "rc is 1" "a mixed batch containing a finding must fail" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "summary has all four buckets" "no bucket may be folded away" \
-  "$(grep -q 'threats found' "$SUMMARY" && grep -q 'not inspected' "$SUMMARY" \
+  "$(grep -q 'a rule matched, a line to read' "$SUMMARY" && grep -q 'not inspected' "$SUMMARY" \
      && grep -q 'scan failed' "$SUMMARY" && grep -q 'inspected, nothing found' "$SUMMARY" \
      && echo 0 || echo 1)"
 check "threat count is 1" "exactly one fixture carries a finding" \
-  "$(grep -qE '\| ⛔ threats found \| 1 \|' "$SUMMARY" && echo 0 || echo 1)"
+  "$(grep -qE '\| ⛔ a rule matched, a line to read \| 1 \|' "$SUMMARY" && echo 0 || echo 1)"
 
 # ---------------------------------------------------------------------- 9 ---
 echo "[9] SARIF: valid document, and no non-finding files in it"
