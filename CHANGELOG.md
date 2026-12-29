@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.0 — 2026-12-29
+
+New, and off by default: `grade: true` also runs `sunglasses grade` (preview) on the folder and puts its own text in the job summary. The scan reads each file alone; the grade reads the folder and the files its instruction files, settings and hooks lead to. It gives an A, a D, or no letter with the words Look first and the lines to read. `fail-below`, `grade-path` and `grade-exclude` go with it. The Action writes no sentence about the grade, posts no comment and asks for no token. A workflow that does not set `grade` sees no change.
+
 ## v1.2.6 — 2026-12-29
 
 The default scanner version is now `==0.6.41`. A scan of one file now also names a line that sends the project out (one file cannot say whose address it is, so a push to your own is named as well), and reads more of the ways an order to an agent is hidden, so a file that was clean can now show a finding. An ordinary lock file is no longer read as an encoded order. This Action scans file by file: what 0.6.41 changes in the folder report and the report card is not part of it. Nothing else changes in the Action.
