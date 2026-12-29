@@ -7,7 +7,7 @@
 #   0  inspected, nothing found      -> reported as inspected, NOT as "safe"
 #   1  finding                       -> ::error, fails per fail-on-threat
 #   2  usage / operational error     -> ::error saying the file was NOT scanned,
-#                                       fails the job, never the injection wording
+#                                       fails the job, never the wording of a finding
 #   3  incomplete inspection         -> ::warning "not inspected: <reason>",
 #                                       fails per fail-on-incomplete (default true)
 #   anything else, or a crash        -> treated as 2
@@ -146,7 +146,7 @@ while IFS= read -r f; do
     threat)
       threats=$((threats + 1))
       printf '%s\t%s\n' "$f" "${reason:-finding}" >> "$work/threats"
-      echo "::error file=$f::Sunglasses detected an agent-targeted injection in $f"
+      echo "::error file=$f::A Sunglasses rule matched in $f: a line to read. An honest file can match too, so this is not proof of an attack."
       # SARIF only for real findings. A file we could not inspect must never
       # arrive in the security tab as an alert -- see lib/merge_sarif.py.
       # The running threat count leads the name, so two different paths that
@@ -155,7 +155,7 @@ while IFS= read -r f; do
       safe_name="$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120)"
       "$SG_BIN" scan --file "$f" --output sarif > "$sarif_dir/$threats-$safe_name.sarif" 2>/dev/null < /dev/null || true
       {
-        printf '<details><summary>⛔ <code>%s</code> — threat detected</summary>\n\n' "$f"
+        printf '<details><summary>⛔ <code>%s</code> — a rule matched, a line to read</summary>\n\n' "$f"
         printf '```\n'
         printf '%s\n' "$detail" | head -40
         printf '```\n</details>\n'
@@ -173,7 +173,7 @@ while IFS= read -r f; do
     *)
       errors=$((errors + 1))
       printf '%s\t%s\n' "$f" "${reason:-the scanner failed}" >> "$work/errors"
-      # Deliberately NOT the injection wording. The scan did not happen.
+      # Deliberately NOT the wording of a finding. The scan did not happen.
       echo "::error file=$f::Sunglasses could not scan $f (${reason:-scanner error}). It was NOT inspected — this is not a clean result."
       ;;
   esac
@@ -190,7 +190,7 @@ done < "$list"
 inspected=$((clean + threats))
 {
   printf '\n| outcome | files |\n|---|---|\n'
-  printf '| ⛔ threats found | %s |\n' "$threats"
+  printf '| ⛔ a rule matched, a line to read | %s |\n' "$threats"
   printf '| ⚠️ not inspected (incomplete) | %s |\n' "$incomplete"
   printf '| 🔴 scan failed (operational) | %s |\n' "$errors"
   printf '| ✅ inspected, nothing found | %s |\n' "$clean"

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1 — 2026-12-29
+
+**A finding is called what it is: a rule matched, and there is a line to read.** On a pull request the Action used to write that it "detected an agent-targeted injection" for every finding, and "threat detected" in the job summary. An honest file can match a rule, so that sentence could be wrong about somebody's work. Only the words change: what is scanned, what fails the check and the `fail-on-threat` default stay as they were. A script that searches the log for the old sentence needs the new one: `A Sunglasses rule matched in`.
+
 ## v1.3.0 — 2026-12-29
 
 New, and off by default: `grade: true` also runs `sunglasses grade` (preview) on the folder and puts its own text in the job summary. The scan reads each file alone; the grade reads the folder and the files its instruction files, settings and hooks lead to. It gives an A, a D, or no letter with the words Look first and the lines to read. `fail-below`, `grade-path` and `grade-exclude` go with it. The Action writes no sentence about the grade, posts no comment and asks for no token. A workflow that does not set `grade` sees no change.
