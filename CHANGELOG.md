@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.5 — 2026-12-28
+
+The default scanner version is now `==0.6.40`. **Update for this one:** in every scanner version from 0.6.25 to 0.6.39 a short made line could hold a scan without end; the scan of this Action stopped that rule at its time limit and called the run incomplete, after about a minute. The rule is mended.
+
+0.6.40 also has two rules for a reported skills directory campaign and reads more of what base64 text holds, so a file that was clean can now show a finding. This Action scans file by file: what 0.6.40 reads only in a folder scan is not part of it. Nothing else changes in the Action.
+
 ## v1.2.4 — 2026-12-27
 
 The default scanner version is now `==0.6.39`: a rule found by a phrase is quoted with the phrase alone, and some logins on a matched line are cut from what the scan prints. No scan rule is added. Nothing else changes in the Action.
