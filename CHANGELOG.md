@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.6 — 2026-12-29
+
+The default scanner version is now `==0.6.41`. A scan of one file now also names a line that sends the project out (one file cannot say whose address it is, so a push to your own is named as well), and reads more of the ways an order to an agent is hidden, so a file that was clean can now show a finding. An ordinary lock file is no longer read as an encoded order. This Action scans file by file: what 0.6.41 changes in the folder report and the report card is not part of it. Nothing else changes in the Action.
+
 ## v1.2.5 — 2026-12-28
 
 The default scanner version is now `==0.6.40`. **Update for this one:** in every scanner version from 0.6.25 to 0.6.39 a short made line could hold a scan without end; the scan of this Action stopped that rule at its time limit and called the run incomplete, after about a minute. The rule is mended.
