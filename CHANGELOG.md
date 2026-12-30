@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.5 — 2026-12-30
+
+**Fixed: a file or folder name is handed to every tool as a name, whatever it begins with.** This is a second security fix of the same kind as v1.3.4, which did not cover it, for every release up to v1.3.4. With a `paths` list, a file or folder with a certain sign at the start of its name could make the Action remove files from the job's own checkout before the scan (that job then fails), and a folder whose whole name is a certain sign could be left unscanned without a line in the report. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.5. The scanner version stays `==0.6.43`, and the defaults do not change.
+
 ## v1.3.4 — 2026-12-30
 
 **Fixed: the file names of a pull request are handled as data wherever the Action lists or prints them.** This is a security fix for every release up to v1.3.3: a file with certain signs in its name could be left unscanned without a line in the report, and its name could add lines to the run's log that the runner reads as commands. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.4. The scanner version stays `==0.6.43`, and the defaults do not change.

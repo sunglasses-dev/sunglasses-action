@@ -73,6 +73,9 @@ FILES = {
     "x##[warning]planted.md": fine,
     "<img src=y>`z`.md": bad,
     "docs/e\nf.txt": bad,
+    "-a.md": bad,                           # a name is handed to the scanner as a name, never as an option
+    "--help.md": fine,
+    "-d/g.md": bad,
 }
 work = tempfile.mkdtemp()
 repo, summary = os.path.join(work, "repo"), os.path.join(work, "summary.md")
@@ -105,7 +108,7 @@ for rel, body in spaced.items():
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as handle:
         handle.write(body)
-env["INPUT_PATHS"] = "*.md docs/*\n<img*/*"
+env["INPUT_PATHS"] = "*.md docs/*\n-d"
 run = subprocess.run(["bash", os.path.join(ROOT, "entrypoint.sh")], cwd=repo, env=env, capture_output=True, timeout=600)
 log = (run.stdout + run.stderr).decode("utf-8", "replace")
 commands, plain = as_the_runner_reads(log)
@@ -120,6 +123,32 @@ env["INPUT_PATHS"] = "no%0A,such:file.md"
 run = subprocess.run(["bash", os.path.join(ROOT, "entrypoint.sh")], cwd=repo, env=env, capture_output=True, timeout=600)
 commands, plain = as_the_runner_reads(run.stdout.decode("utf-8", "replace"))
 check("a path that is not there is named whole", [c[0] for c in commands] == ["warning"] and "no%0A,such:file.md" in commands[0][2], commands)
+
+# folders whose names find itself reads as an option, a bracket or a negation: by name, and found by a pattern
+walked = {"-d": ["-d/g.md"], "(": ["(/h.md"], "!": ["!/i.md"], ")": [")/j.md"], ".": None, "docs": ["docs/e\nf.txt", "docs/in here/g.txt"]}
+for rel in ("(/h.md", "!/i.md", ")/j.md"):
+    os.makedirs(os.path.dirname(os.path.join(repo, rel)), exist_ok=True)
+    with open(os.path.join(repo, rel), "wb") as handle:
+        handle.write(bad)
+
+
+def tree():
+    return sorted(os.path.relpath(os.path.join(top, name), repo) for top, _dirs, names_ in os.walk(repo) for name in names_)
+
+
+before = tree()
+for given, expected in list(walked.items()) + [("[-(!)]*", ["-d/g.md", "(/h.md", "!/i.md", ")/j.md", "-a.md"])]:
+    env["INPUT_PATHS"] = given
+    run = subprocess.run(["bash", os.path.join(ROOT, "entrypoint.sh")], cwd=repo, env=env, capture_output=True, timeout=600)
+    log = (run.stdout + run.stderr).decode("utf-8", "replace")
+    commands, plain = as_the_runner_reads(log)
+    seen = sorted(c[1].get("file", "") for c in commands)
+    if expected is None:
+        check("paths %s: every file, by its plain name" % given, "%d inspected," % len(before) in log and "0 not inspected, 0 failed" in log
+              and not [name for name in seen if name.startswith("./")], (seen, plain[-3:]))
+    else:
+        check("paths %s: its files are opened and named" % given, [name for name in seen if name in expected] == sorted(expected) and run.returncode == 1, (seen, plain[-3:]))
+    check("paths %s: the checkout is as it was" % given, tree() == before, sorted(set(before) - set(tree())))
 
 shutil.rmtree(work)
 sys.exit(1 if failed else 0)
