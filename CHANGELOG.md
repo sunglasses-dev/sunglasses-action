@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.2 — 2026-12-29
+
+The default scanner version is now `==0.6.42`. For this Action the change matters where `grade: true` is set: the grade now follows more of the files a command runs (through a search, a list or a variable, and commands a page writes without a plain fence), so a folder can get another letter than on 0.6.41, and with `fail-below` a check that passed can fail. The report names the file and the line to read. On 565 public projects (444 complete, nearly all the others with only their agent files) no letter changed. Nothing else changes in the Action.
+
 ## v1.3.1 — 2026-12-29
 
 **A finding is called what it is: a rule matched, and there is a line to read.** On a pull request the Action used to write that it "detected an agent-targeted injection" for every finding, and "threat detected" in the job summary. An honest file can match a rule, so that sentence could be wrong about somebody's work. Only the words change: what is scanned, what fails the check and the `fail-on-threat` default stay as they were. A script that searches the log for the old sentence needs the new one: `A Sunglasses rule matched in`.
