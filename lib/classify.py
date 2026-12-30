@@ -32,7 +32,12 @@ Version compatibility (measured 2026-09-06 against both builds, see tests/)
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the Action's own lib, never the folder that is read
+import names  # noqa: E402
 
 # The scanner's exit map (v0.5.6). Older builds use a subset; we never rely on
 # these alone, they only break ties.
@@ -167,7 +172,8 @@ def classify(exit_code: int, stdout: str, path: str) -> dict:
             "exit_code": exit_code,
             "findings_count": count,
             "reasons": _reasons(doc),
-            "detail": _describe_findings(doc),
+            "detail": _describe_findings(doc, path),
+            "annotations": _annotations(doc, path),
             # A match does not stand for the part that was never read: such a file is a finding and not inspected.
             "partly": exit_code == EXIT_INCOMPLETE or _inspection_complete(doc) is False,
         }
@@ -204,10 +210,45 @@ def classify(exit_code: int, stdout: str, path: str) -> dict:
     }
 
 
-def _describe_findings(doc: dict) -> str:
-    """A compact, plain-text finding list for the job summary."""
-    lines = []
-    for finding in (doc.get("findings") or [])[:20]:
+# A file's matches that are written out. The rest are counted, never dropped without a word.
+MOST_SHOWN = 20
+NO_LINE = "line not given by the scanner"
+_LONGEST_LOOKED_UP = 2000
+
+
+def _read(path):
+    """The file's text with one kind of line break, or "" when it cannot be read as a file."""
+    try:
+        if not os.path.isfile(path):
+            return ""
+        with open(path, "rb") as handle:
+            text = handle.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _where(text, matched):
+    """(line, places) of what a rule matched: as written, else with case and spacing folded, else (None, 0).
+
+    The scanner gives the matched text and no line. A match it read through a disguise is not in the file as
+    written, and then no line is made up."""
+    if not isinstance(matched, str) or not matched.strip() or len(matched) > _LONGEST_LOOKED_UP:
+        return None, 0
+    matched = matched.replace("\r\n", "\n").replace("\r", "\n")
+    spots = [m.start() for m in re.finditer(re.escape(matched), text)]
+    if not spots:
+        spots = [m.start() for m in re.finditer(r"\s+".join(map(re.escape, matched.split())), text, re.IGNORECASE)]
+    if not spots:
+        return None, 0
+    return text.count("\n", 0, spots[0]) + 1, len(spots)
+
+
+def _matches(doc, path):
+    """[(label, line, places)] for every match. The label holds the rule's words only, never what it matched."""
+    text = _read(path)
+    out = []
+    for finding in doc.get("findings") or []:
         if not isinstance(finding, dict):
             continue
         pid = finding.get("id") or finding.get("pattern_id") or ""
@@ -215,8 +256,34 @@ def _describe_findings(doc: dict) -> str:
         name = finding.get("name") or finding.get("title") or finding.get("category") or ""
         bits = [b for b in ("[%s]" % sev if sev else "", name, "(%s)" % pid if pid else "") if b]
         if bits:
-            lines.append(" ".join(bits))
+            out.append((" ".join(bits),) + _where(text, finding.get("matched_text")))
+    return out
+
+
+def _place(line, places):
+    if line is None:
+        return NO_LINE
+    return "line %d" % line if places == 1 else "line %d (first of %d places)" % (line, places)
+
+
+def _describe_findings(doc: dict, path: str) -> str:
+    """A compact, plain-text finding list for the job summary."""
+    found = _matches(doc, path)
+    lines = ["%s - %s" % (label, _place(line, places)) for label, line, places in found[:MOST_SHOWN]]
+    if len(found) > MOST_SHOWN:
+        lines.append("%d more not shown" % (len(found) - MOST_SHOWN))
     return "\n".join(lines)
+
+
+def _annotations(doc: dict, path: str) -> list:
+    """One ::error command per match that is shown, with line= where the line is known."""
+    out = []
+    for label, line, places in _matches(doc, path)[:MOST_SHOWN] or [("", None, 0)]:
+        at = ",line=%d" % line if line else ""
+        said = "A Sunglasses rule matched in %s, %s%s. A line to read: an honest file can match too, so this is not proof of an attack." % (
+            path, _place(line, places), ": " + label if label else "")
+        out.append("::error file=%s%s::%s" % (names.prop(path), at, names.data(said)))
+    return out
 
 
 def main() -> int:

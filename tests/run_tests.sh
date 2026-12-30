@@ -328,6 +328,16 @@ check "a match and an extraction warning: fails, with the scanner's reason" "the
   "$([ "$RC" -eq 1 ] && contains "$OUT" 'not inspected: a made warning: one part was not read' && echo 0 || echo 1)"
 rm -rf "$part"
 
+# --------------------------------------------------------------------- 17 ---
+echo "[17] each match says its file and line"
+OUT="$(python3 -I "$HERE/where_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "lines, the cut and no matched text" "see the lines above" "$RC"
+run where "$HERE/fixtures/threat" - true true
+check "the run carries line= on its annotation" "no line= in the output" "$(printf '%s' "$OUT" | grep -q '^::error file=README.md,line=[0-9]' && echo 0 || echo 1)"
+check "the summary names the line" "no line in the summary" "$(grep -qE ' - line [0-9]+' "$SUMMARY" && echo 0 || echo 1)"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]

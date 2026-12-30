@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Where a match is: the file and the line, a cut that says how many are left out, and never the matched text.
+
+usage: python3 -I tests/where_guard.py
+"""
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+import classify  # noqa: E402
+
+failed = []
+
+
+def check(label, ok, seen=""):
+    print("  %s %s" % ("ok  " if ok else "FAIL", label) + ("" if ok else " -- %r" % (seen,)))
+    if not ok:
+        failed.append(label)
+
+
+def finding(n, matched):
+    return {"id": "GLS-X-%03d" % n, "name": "rule %d" % n, "severity": "high", "matched_text": matched}
+
+
+def said(body, found):
+    path = os.path.join(tempfile.mkdtemp(), "f.md")
+    with open(path, "wb") as handle:
+        handle.write(body)
+    doc = {"findings": found, "findings_count": len(found), "threat_found": True}
+    verdict = classify.classify(1, __import__("json").dumps(doc), path)
+    return verdict["detail"], verdict["annotations"], path
+
+
+detail, notes, path = said(b"one\ntwo\nthe SECRET phrase\n", [finding(1, "SECRET phrase")])
+check("found once: the line", detail == "[HIGH] rule 1 (GLS-X-001) - line 3", detail)
+check("the annotation carries the line", ",line=3::" in notes[0], notes)
+check("the matched text is in neither", "SECRET" not in detail + "".join(notes), (detail, notes))
+
+detail, notes, _ = said(b"a\nword here\n\nword here\n", [finding(1, "word here")])
+check("found twice: the first line, and said", detail.endswith("line 2 (first of 2 places)"), detail)
+
+detail, notes, _ = said(b"a\r\nb\r\nThe   Phrase\r\nsplit\r\n", [finding(1, "the phrase split")])
+check("other case and spacing: still the line", detail.endswith("- line 3"), detail)
+
+for label, matched in (("not in the file as written", "nowhere at all"), ("no matched text", None), ("an empty one", "  ")):
+    detail, notes, _ = said(b"plain\n", [finding(1, matched)])
+    check("%s: no line is made up, and it says so" % label, detail.endswith(classify.NO_LINE) and ",line=" not in notes[0] and classify.NO_LINE in notes[0], (detail, notes))
+
+detail, notes, _ = said(b"x\n", [finding(n, "x") for n in range(25)])
+check("25 matches: 20 lines and '5 more not shown'", len(detail.split("\n")) == 21 and detail.endswith("\n5 more not shown"), detail[-80:])
+check("25 matches: 20 annotations", len(notes) == 20, len(notes))
+detail, notes, _ = said(b"x\n", [finding(n, "x") for n in range(20)])
+check("20 matches: nothing is said to be left out", "not shown" not in detail, detail[-60:])
+
+sys.exit(1 if failed else 0)
