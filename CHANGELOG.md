@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.3 — 2026-12-30
+
+The default scanner version is now `==0.6.43`. The scan: a rule for a destructive tool that calls itself read only (`GLS-MCP-054`) now reads every line of a file, where one plain line in front of a listing switched it off, so a file that was clean can now show a finding. Where `grade: true` is set, the grade reads more of what a script does (commands a program hands to a shell, seven more acts such as clearing the logs or switching a firewall off, settings a command hands to an agent, four package config files), so a folder that graded A on 0.6.42 can read lower, and with `fail-below` a check that passed can fail. Open the line the report shows and check what it runs. On 565 public projects (444 complete, nearly all the others with only their agent files) no letter changed. Nothing else changes in the Action.
+
 ## v1.3.2 — 2026-12-29
 
 The default scanner version is now `==0.6.42`. For this Action the change matters where `grade: true` is set: the grade now follows more of the files a command runs (through a search, a list or a variable, and commands a page writes without a plain fence), so a folder can get another letter than on 0.6.41, and with `fail-below` a check that passed can fail. The report names the file and the line to read. On 565 public projects (444 complete, nearly all the others with only their agent files) no letter changed. Nothing else changes in the Action.
