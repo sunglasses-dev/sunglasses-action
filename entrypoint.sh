@@ -53,6 +53,7 @@ trap cleanup EXIT
 # pieces and the file itself was never opened.
 keep() { printf '%s\0' "${1#./}" >> "$list"; }
 add_path() {
+  case "$1" in /*|.|./*) ;; *) set -- "./$1" ;; esac          # find reads some names as words of its own; keep() takes the ./ off again
   if [ -d "$1" ]; then
     local p
     while IFS= read -r -d '' p; do keep "$p"; done < <(find "$1" -type f -print0 2>/dev/null)
@@ -145,7 +146,7 @@ while IFS= read -r -d '' f; do
   # `< /dev/null` matters: without it the scanner inherits this loop's stdin and
   # can swallow the rest of the file list, so later files are silently never
   # scanned -- under-coverage reported as a pass, the exact bug class v1.1 fixes.
-  out="$("$SG_BIN" scan --file "$f" --json 2>"$work/stderr" < /dev/null)"
+  out="$("$SG_BIN" scan --file="$f" --json 2>"$work/stderr" < /dev/null)"
   code=$?
 
   verdict="$(printf '%s' "$out" | "$PY_BIN" -I "$HERE/lib/classify.py" "$code" "$f" 2>/dev/null)"
@@ -169,7 +170,7 @@ while IFS= read -r -d '' f; do
       # flatten to the same text (a/b.md, a_b.md, "a b.md") can never share a
       # file and overwrite each other's findings before the merge.
       safe_name="$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120)"
-      "$SG_BIN" scan --file "$f" --output sarif > "$sarif_dir/$threats-$safe_name.sarif" 2>/dev/null < /dev/null || true
+      "$SG_BIN" scan --file="$f" --output sarif > "$sarif_dir/$threats-$safe_name.sarif" 2>/dev/null < /dev/null || true
       {
         printf '<details><summary>⛔ <code>%s</code> — a rule matched, a line to read</summary>\n\n' "$(shown markdown "$f")"
         printf '```\n'
