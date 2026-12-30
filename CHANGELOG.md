@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.4 — 2026-12-30
+
+**Fixed: the file names of a pull request are handled as data wherever the Action lists or prints them.** This is a security fix for every release up to v1.3.3: a file with certain signs in its name could be left unscanned without a line in the report, and its name could add lines to the run's log that the runner reads as commands. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.4. The scanner version stays `==0.6.43`, and the defaults do not change.
+
 ## v1.3.3 — 2026-12-30
 
 The default scanner version is now `==0.6.43`. The scan: a rule for a destructive tool that calls itself read only (`GLS-MCP-054`) now reads every line of a file, where one plain line in front of a listing switched it off, so a file that was clean can now show a finding. Where `grade: true` is set, the grade reads more of what a script does (commands a program hands to a shell, seven more acts such as clearing the logs or switching a firewall off, settings a command hands to an agent, four package config files), so a folder that graded A on 0.6.42 can read lower, and with `fail-below` a check that passed can fail. Open the line the report shows and check what it runs. On 565 public projects (444 complete, nearly all the others with only their agent files) no letter changed. Nothing else changes in the Action.

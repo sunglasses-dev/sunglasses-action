@@ -37,6 +37,9 @@ list="$work/list"
 : > "$work/errors"
 : > "$work/notes"
 
+# A file name may hold any sign, a line break too: it is never printed raw. See lib/names.py.
+shown() { "$PY_BIN" -I "$HERE/lib/names.py" "$1" "$2" < /dev/null; }
+
 cleanup() { rm -rf "$work"; }
 trap cleanup EXIT
 
@@ -46,62 +49,75 @@ trap cleanup EXIT
 # matched nothing and vanished, so the job reported a green "1 clean, 1 scanned"
 # for a repo where two whole directories were never opened. Directories are now
 # walked, and a path that genuinely is not there is REPORTED rather than dropped.
+# The list is NUL-separated: with one name per line, a name that holds a line break was split into
+# pieces and the file itself was never opened.
+keep() { printf '%s\0' "${1#./}" >> "$list"; }
 add_path() {
   if [ -d "$1" ]; then
-    find "$1" -type f 2>/dev/null | sed 's|^\./||' >> "$list"
+    local p
+    while IFS= read -r -d '' p; do keep "$p"; done < <(find "$1" -type f -print0 2>/dev/null)
   elif [ -f "$1" ]; then
-    printf '%s\n' "$1" | sed 's|^\./||' >> "$list"
+    keep "$1"
   fi
 }
 
 if [ -n "${INPUT_PATHS:-}" ]; then
+  # Two steps, so that a name a pattern finds is never split again: first the input into patterns (nothing
+  # expanded), then each pattern into names (nothing split).
+  set -f
   for g in $INPUT_PATHS; do
+    set +f
     matched=0
+    oifs="$IFS"; IFS=''
     for f in $g; do
+      IFS="$oifs"
       if [ -e "$f" ]; then
         add_path "$f"
         matched=1
       fi
     done
+    IFS="$oifs"
     if [ "$matched" -eq 0 ]; then
       case "$g" in
         *'*'*|*'?'*|*'['*)
           # An unmatched glob is ordinary configuration, not a missing file.
-          printf 'no files matched `%s`\n' "$g" >> "$work/notes"
+          printf 'no files matched <code>%s</code>\n' "$(shown markdown "$g")" >> "$work/notes"
           ;;
         *)
           # An explicit path the user asked us to scan and we could not: that is
           # exactly the "asked for, never inspected" case this release exists to
           # make visible, so it counts as incomplete rather than disappearing.
-          printf '%s\tnot found\n' "$g" >> "$work/incomplete"
-          echo "::warning::Sunglasses could not scan '$g': not found. It was NOT inspected."
+          printf '%s\tnot found\n' "$(shown markdown "$g")" >> "$work/incomplete"
+          echo "::warning::Sunglasses could not scan '$(shown data "$g")': not found. It was NOT inspected."
           ;;
       esac
     fi
   done
+  set +f
 else
-  {
-    ls -1 README* readme* AGENTS.md AGENT.md CLAUDE.md GEMINI.md 2>/dev/null
-    find . -type f \( \
-         -name '*.md' \
-      -o -path './docs/*' \
-      -o -path './prompts/*' \
-      -o -path './.prompts/*' \
-      -o -path './.cursor/*' \
-      -o -path './.windsurf/*' \
-      -o -path './.claude/*' \
-      -o -name 'mcp.json' \
-      -o -name '*.mcp.json' \
-    \) 2>/dev/null | sed 's|^\./||'
-  } >> "$list"
+  for p in README* readme* AGENTS.md AGENT.md CLAUDE.md GEMINI.md; do
+    # A broken link stays on the list, so that the scan reports it as a file it did not inspect.
+    if { [ -e "$p" ] || [ -L "$p" ]; } && [ ! -d "$p" ]; then keep "$p"; fi
+  done
+  while IFS= read -r -d '' p; do keep "$p"; done < <(find . -type f \( \
+       -name '*.md' \
+    -o -path './docs/*' \
+    -o -path './prompts/*' \
+    -o -path './.prompts/*' \
+    -o -path './.cursor/*' \
+    -o -path './.windsurf/*' \
+    -o -path './.claude/*' \
+    -o -name 'mcp.json' \
+    -o -name '*.mcp.json' \
+  \) -print0 2>/dev/null)
 fi
 
-sort -u "$list" | sed '/^$/d' > "$list.u" && mv "$list.u" "$list"
+LC_ALL=C sort -z -u "$list" > "$list.u" && mv "$list.u" "$list"
 
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 printf '## 😎 Sunglasses — agent file scan\n\n' >> "$summary"
 
-count="$(wc -l < "$list" | tr -d ' ')"
+count="$(tr -cd '\000' < "$list" | wc -c | tr -d ' ')"
 skipped_pre="$(wc -l < "$work/incomplete" | tr -d ' ')"
 
 if [ "$count" -eq 0 ] && [ "$skipped_pre" -eq 0 ]; then
@@ -119,7 +135,7 @@ incomplete="$skipped_pre"
 errors=0
 clean=0
 
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
   [ -n "$f" ] || continue
 
   # ONE scan per file. `--json` is deliberate: on the published 0.5.5,
@@ -145,8 +161,8 @@ while IFS= read -r f; do
   case "$kind" in
     threat)
       threats=$((threats + 1))
-      printf '%s\t%s\n' "$f" "${reason:-finding}" >> "$work/threats"
-      echo "::error file=$f::A Sunglasses rule matched in $f: a line to read. An honest file can match too, so this is not proof of an attack."
+      printf '%s\t%s\n' "$(shown markdown "$f")" "$(shown markdown "${reason:-finding}")" >> "$work/threats"
+      echo "::error file=$(shown property "$f")::A Sunglasses rule matched in $(shown data "$f"): a line to read. An honest file can match too, so this is not proof of an attack."
       # SARIF only for real findings. A file we could not inspect must never
       # arrive in the security tab as an alert -- see lib/merge_sarif.py.
       # The running threat count leads the name, so two different paths that
@@ -155,7 +171,7 @@ while IFS= read -r f; do
       safe_name="$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120)"
       "$SG_BIN" scan --file "$f" --output sarif > "$sarif_dir/$threats-$safe_name.sarif" 2>/dev/null < /dev/null || true
       {
-        printf '<details><summary>⛔ <code>%s</code> — a rule matched, a line to read</summary>\n\n' "$f"
+        printf '<details><summary>⛔ <code>%s</code> — a rule matched, a line to read</summary>\n\n' "$(shown markdown "$f")"
         printf '```\n'
         printf '%s\n' "$detail" | head -40
         printf '```\n</details>\n'
@@ -163,18 +179,18 @@ while IFS= read -r f; do
       ;;
     incomplete)
       incomplete=$((incomplete + 1))
-      printf '%s\t%s\n' "$f" "${reason:-not fully inspected}" >> "$work/incomplete"
-      echo "::warning file=$f::not inspected: ${reason:-the file was not fully inspected}"
+      printf '%s\t%s\n' "$(shown markdown "$f")" "$(shown markdown "${reason:-not fully inspected}")" >> "$work/incomplete"
+      echo "::warning file=$(shown property "$f")::not inspected: $(shown data "${reason:-the file was not fully inspected}")"
       ;;
     clean)
       clean=$((clean + 1))
-      echo "inspected, nothing found: $f"
+      echo "inspected, nothing found: $(shown text "$f")"
       ;;
     *)
       errors=$((errors + 1))
-      printf '%s\t%s\n' "$f" "${reason:-the scanner failed}" >> "$work/errors"
+      printf '%s\t%s\n' "$(shown markdown "$f")" "$(shown markdown "${reason:-the scanner failed}")" >> "$work/errors"
       # Deliberately NOT the wording of a finding. The scan did not happen.
-      echo "::error file=$f::Sunglasses could not scan $f (${reason:-scanner error}). It was NOT inspected — this is not a clean result."
+      echo "::error file=$(shown property "$f")::Sunglasses could not scan $(shown data "$f") ($(shown data "${reason:-scanner error}")). It was NOT inspected — this is not a clean result."
       ;;
   esac
 done < "$list"
@@ -201,14 +217,14 @@ inspected=$((clean + threats))
 if [ -s "$work/incomplete" ]; then
   {
     printf '\n<details><summary>⚠️ Files NOT inspected (%s)</summary>\n\n' "$incomplete"
-    while IFS="$(printf '\t')" read -r p r; do printf -- '- `%s` — %s\n' "$p" "$r"; done < "$work/incomplete"
+    while IFS="$(printf '\t')" read -r p r; do printf -- '- <code>%s</code> — %s\n' "$p" "$r"; done < "$work/incomplete"
     printf '\n</details>\n'
   } >> "$summary"
 fi
 if [ -s "$work/errors" ]; then
   {
     printf '\n<details><summary>🔴 Files that could not be scanned (%s)</summary>\n\n' "$errors"
-    while IFS="$(printf '\t')" read -r p r; do printf -- '- `%s` — %s\n' "$p" "$r"; done < "$work/errors"
+    while IFS="$(printf '\t')" read -r p r; do printf -- '- <code>%s</code> — %s\n' "$p" "$r"; done < "$work/errors"
     printf '\n</details>\n'
   } >> "$summary"
 fi
