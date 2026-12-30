@@ -252,6 +252,13 @@ check "rc is 0" "the folder's own file must not change the result" "$([ "$RC" -e
 check "the folder's json.py was not run" "Python must start isolated from the working folder" "$([ -e "$PMARK" ] && echo 1 || echo 0)"
 rm -rf "$PLANT" "$PMARK"
 
+# --------------------------------------------------------------------- 13 ---
+echo "[13] file names that hold the signs of a workflow command"
+OUT="$(python3 -I "$HERE/name_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "every such name is scanned and none speaks to the runner" "see the lines above" "$RC"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]
