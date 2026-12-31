@@ -134,6 +134,28 @@ code, out, opened, repo, _ = run("broken", {"CLAUDE.md": "gone.md"}, None)
 check("a broken link with its target inside is named as not inspected", code == 1 and SAID not in out and "'CLAUDE.md': a link that leads nowhere" in out, (code, out[-400:]))
 
 
+# a root name that is a link to nothing: named under every setting, and it fails the run only with fail-on-incomplete on
+for number, (links, count) in enumerate((({"CLAUDE.md": "gone.md"}, 1), ({"CLAUDE.md": "CLAUDE.md"}, 1),
+                                         ({"AGENTS.md": "GEMINI.md", "GEMINI.md": "AGENTS.md"}, 2))):
+    for fot in ("true", "false"):
+        for foi in ("true", "false"):
+            os.environ["INPUT_FAIL_ON_THREAT"], os.environ["INPUT_FAIL_ON_INCOMPLETE"] = fot, foi
+            code, out, opened, repo, _ = run("nowhere%d%s%s" % (number, fot, foi), links, None)
+            check("nowhere %d, fail-on-threat %s, fail-on-incomplete %s: named, and the switch decides" % (number, fot, foi),
+                  out.count("a link that leads nowhere. It was NOT inspected") == count and " %d not inspected, 0 failed." % count in out
+                  and code == (1 if foi == "true" else 0), (code, out[-400:]))
+
+# a file that cannot be opened is a failed scan, whatever the switches say
+if os.geteuid() != 0:
+    shut = os.path.join(work, "shut", "repo", "CLAUDE.md")
+    put(shut)
+    os.chmod(shut, 0)
+    code, out, opened, repo, _ = run("shut", {}, None)          # both switches are still off here
+    os.chmod(shut, 0o644)
+    check("a root file that cannot be opened stays a failed scan", code == 1 and " 1 failed." in out, (code, out[-400:]))
+del os.environ["INPUT_FAIL_ON_THREAT"], os.environ["INPUT_FAIL_ON_INCOMPLETE"]
+
+
 # links that stay inside are followed: in scope when any name is, a file link always read under its own name
 def read(repo, opened):
     return sorted(os.path.relpath(p, repo) for p in opened)
