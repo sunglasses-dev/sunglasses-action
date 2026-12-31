@@ -31,6 +31,8 @@ jobs:
 
 That's it. On every PR, Sunglasses scans the sensible default set of agent-readable files and shows each file that matches one of its rules. A match is a line to read, not a verdict on your project, and honest projects have matches too. Every file with a match and every file that was not read is still listed. Start by reading, then turn both on when your list is quiet: without these two lines, which is the Action's default, a match or a file that could not be read **fails the check**.
 
+**With the default settings, expect a red check on the first run.** We ran the Action (v1.3.9, scanner 0.6.44, default settings, December 31, 2026) on 60 complete public projects, picked by a hash of the project name among the complete projects in our test set where the Action opens 1 to 300 files. The check was red on 54 of the 60: a rule matched in 52, and in 18 a file could not be inspected. That is why the example above sets both lines: with only fail-on-threat false, 18 of the 60 would still have been red, because a file could not be inspected.
+
 [![Sunglasses scanned](https://img.shields.io/badge/Sunglasses-scanned-00E08A?style=flat-square&labelColor=0B0B0A)](https://sunglasses.dev)
 
 ## What it scans (defaults)
@@ -71,7 +73,7 @@ The full list is in [SECURITY.md](SECURITY.md).
 | `fail-below` | *(empty)* | One letter: A, B, C, D or F. The grade step fails when the letter is worse than this one, and, for A, B, C and D, also when the grade gives lines to read. Empty: the letter alone never fails the step. |
 | `grade-exclude` | *(empty)* | Space-separated patterns of files or folders the grade leaves out. |
 | `python-version` | `3.x` | Python used to install the `sunglasses` package. |
-| `version` | `==0.6.44` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
+| `version` | `==0.6.45` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
 
 ## What the check means
 
@@ -126,7 +128,7 @@ It has rules for set wordings of: direct and indirect prompt injection · README
 - **False positives:** security content that *quotes* attacks (e.g. a blog post containing "ignore all previous instructions") can trip the scanner. Scope `paths`, or run in `fail-on-threat: false` mode on docs-heavy repos.
 - **False negatives are reported, not hidden.** If a file cannot be inspected, the Action says so per file and fails by default, rather than counting it as clean.
 - **100% local:** scanning runs entirely inside your runner. No payloads are sent anywhere — no account, no API key, no telemetry.
-- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.44` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
+- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.45` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
 - The Action reads the scanner's JSON document rather than inferring meaning from the exit code alone, so a future change to the scanner's exit map degrades into an honest "could not classify" instead of a false accusation.
 - **Pull requests from forks:** GitHub gives a fork's pull request a read-only token, so the upload to the code-scanning tab cannot work there and the Action skips it. The scan itself still runs and a finding still fails the check; the job summary lists it.
 - **Dogfooding:** this repo's own `tests/fixtures/` contains deliberate injection samples, so a scan of this repository will flag them. Scope `paths` to exclude `tests/fixtures` when running the Action against itself.

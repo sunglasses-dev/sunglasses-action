@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.10 — 2026-12-31
+
+The default scanner version is now `==0.6.45`. The scan itself is the same as with 0.6.44. Where `grade: true` is set, the grade now follows a value through a shell script: a file it fetches, a secrets file or the whole environment, passed on through a variable or a function and then run or sent out, is shown. So is a shell script that makes a program start by itself, and a file of the folder that a shell start file is made to load is opened and judged. A folder that graded `A` can read lower than on 0.6.44: open the line it shows and check what it runs.
+
+The README now says how often the check was red when we ran the Action on 60 public projects.
+
 ## v1.3.9 — 2026-12-31
 
 **Fixed: a file that was read only in part, with a match in that part, is now also named and counted as not inspected.** This is a security fix for every release from v1.1.0 to v1.3.8: such a file was counted as inspected with findings, and no line said that the rest of it was never read. With `fail-on-threat: false` and `fail-on-incomplete` on, the check could pass. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.9. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.
