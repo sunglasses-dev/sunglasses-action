@@ -37,7 +37,26 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 
 `README*`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, every `*.md`, and `docs/`, `prompts/`, `.cursor/`, `.windsurf/`, `.claude/`, plus `mcp.json` / `*.mcp.json`. Override with the `paths` input.
 
-A link that stays inside the checkout is followed. A linked file is read under the link's own name; when the same file is already on the list under a name with the same ending, it is read once. A link that leads outside, under `.git` or nowhere is never opened; it is named as not inspected when it could have put a file in scope. A build can leave links to outside folders in the workspace: such a folder is named and counted, so run the scan on a fresh checkout or before the build.
+A link that stays inside the checkout is followed. A linked file is read under the link's own name; when the same file is already on the list under a name with the same ending, it is read once. A link that leads outside, under `.git` or nowhere is never opened; it is named as not inspected when it could have put a file in scope. `.git` folders are not looked into.
+
+## What the Action promises on a checkout it does not trust
+
+On a pull request from a fork, every file, name and link in the checkout was chosen by someone else. The workflow's own inputs are trusted; the checkout is not.
+
+- A file name is never run and never part of a shell command (`tests/name_guard.py`).
+- Nothing outside the checkout is opened, and the one file the Action writes there, `sunglasses.sarif`, is never written through a link (`tests/inside_guard.py`, `tests/report_guard.py`).
+- Nothing from the checkout is run, and no file in it switches the scan off for another file (`tests/run_tests.sh` section 12, `tests/inside_guard.py`).
+- A file in scope that could not be read is named as not inspected (`tests/inside_guard.py`, `tests/run_tests.sh` sections 3 to 7).
+
+What stays a limit:
+
+- "The checkout" is the folder the job runs in. With two checkouts side by side in it, a link from one into the other counts as inside.
+- The scanner tells a file's kind by the ending of its name, so a link is read as a file of its own name would be.
+- A build that ran before the scan can leave links to folders outside the checkout. Such a folder is named and counted, so run the scan on a fresh checkout or before the build.
+- The Action sets no time limit of its own. Set `timeout-minutes` on the job.
+- A run with no match is not a statement that the files are safe.
+
+The full list is in [SECURITY.md](SECURITY.md).
 
 ## Inputs
 
@@ -62,7 +81,7 @@ The Action reports four separate outcomes, and never folds them together:
 |---|---|---|
 | **Inspected, nothing found** | none | no |
 | **Finding** | `::error … A Sunglasses rule matched in <file>: a line to read` | yes, unless `fail-on-threat: false` |
-| **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
+| **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found, a link that could not be followed) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
 | **Scan failed** (the scanner errored or crashed) | `::error … could not scan … It was NOT inspected` | **always** |
 
 A green check means *"every file we were asked to read, we read, and nothing fired"*. It does not mean "this repository is safe" — no scanner can promise that, and this one does not.

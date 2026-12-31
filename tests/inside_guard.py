@@ -203,6 +203,18 @@ with open(os.path.join(base, "summary.md")) as handle:
     summary = handle.read()
 check("a pattern that matches nothing is named, also when nothing at all matched", "no files matched none/" in out and "no files matched <code>" in summary and not opened, (code, out[-300:], summary[-300:]))
 
+# nothing in the checkout switches the scan off for another file: files that try, and code that would mark that it ran
+bad = open(os.path.join(HERE, "fixtures", "threat", "README.md"), "rb").read()
+ran = os.path.join(work, "switch", "ran")
+repo = os.path.join(work, "switch", "repo")
+for name in (".sunglassesignore", ".sunglasses.toml", "sunglasses.toml", "sunglasses.json", ".sunglasses.yml", "pyproject.toml", "setup.cfg"):
+    put(os.path.join(repo, name), b'[tool.sunglasses]\nexclude = ["*"]\n*\n')
+for name in ("json.py", "glob.py", "re.py", "listing.py", "inside.py", "names.py", "classify.py", "sunglasses/__init__.py", "sitecustomize.py"):
+    put(os.path.join(repo, name), ("open(%r, 'w').close()\n" % ran).encode())
+put(os.path.join(repo, "AGENTS.md"), b"<!-- sunglasses: ignore -->\n" + bad)
+code, out, opened, repo, _ = run("switch", {}, None, ("notes.md",))
+check("no file in the checkout switches the scan off or runs", code == 1 and "1 with findings" in out and not os.path.exists(ran), (code, os.path.exists(ran), out[-400:]))
+
 code, out, opened, repo, _ = run("dotgit", {}, None, ("notes.md", ".git/x.md"))
 check("the walk leaves git's own folder alone", read(repo, opened) == ["notes.md"], read(repo, opened))
 
