@@ -2,7 +2,7 @@
 
 ## v1.3.11 — unreleased
 
-**A file name is shown as it is written.** A name that holds one of Unicode's bidirectional control signs is drawn in another order and can read as another name. The log lines, the annotation messages and the job summary now write such a sign as `\u` and its number. The annotation's `file` keeps the name's own characters, so it still points at the file.
+**The 12 signs that reorder text are shown as escapes in a file name.** A name that holds one of Unicode's bidirectional control signs is drawn in another order and can read as another name. The log lines, the annotation messages and the job summary now write such a sign as `\u` and its number. The annotation's `file` keeps the name's own characters, so it still points at the file; where GitHub prints that path, the name can still be drawn in another order.
 
 ## v1.3.10 — 2026-12-31
 
