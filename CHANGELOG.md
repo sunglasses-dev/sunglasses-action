@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.13 — unreleased
+
+**Each match says its file and line.** An annotation is now written for each match, with the file, the line where one can be told, and the name of the rule.
+
+- A match the scan read in another form says that no line is given. The line is where the matched words stand in plain writing, and a file can hold them higher up in a disguised form.
+- GitHub shows the first ten error annotations of a step: every file gets its first one before any file gets a second. The summary names up to 20 matches of a file and says how many more there are.
+- What passes and what fails does not change.
+
 ## v1.3.12 — 2026-12-31
 
 **The default scanner version is now `==0.6.46`.** That release reads more disguised orders, most of them short: written upside down, backwards, in ROT13, with numbers for letters or spaced out. It only adds findings, so a check that was green can turn red: open the line it shows. Where `grade: true` is set, the grade now also opens the project files in which Grok Build's terminal program and Devin start programs. A folder that graded `A` can read lower than on 0.6.45: open the line it shows and check what it runs.
