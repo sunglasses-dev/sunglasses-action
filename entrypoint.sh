@@ -43,6 +43,10 @@ shown() { "$PY_BIN" -I "$HERE/lib/names.py" "$1" "$2" < /dev/null; }
 cleanup() { rm -rf "$work"; }
 trap cleanup EXIT
 
+# The one file written in the checkout. See lib/report.py.
+report="sunglasses.sarif"
+"$PY_BIN" -I "$HERE/lib/report.py" clear "$report" < /dev/null
+
 # ---------------------------------------------------------------- discovery --
 # v1 dropped anything that was not a plain existing file, silently. A directory
 # in `paths` (which our own README documents: paths: "README.md docs/ prompts/")
@@ -205,8 +209,12 @@ done < "$list"
 
 # A run with zero results (not an empty runs array) is what lets code scanning
 # clear alerts we reported on a previous commit.
-"$PY_BIN" -I "$HERE/lib/merge_sarif.py" "$sarif_dir" > sunglasses.sarif 2>/dev/null \
-  || printf '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Sunglasses","rules":[]}},"results":[]}]}' > sunglasses.sarif
+"$PY_BIN" -I "$HERE/lib/merge_sarif.py" "$sarif_dir" > "$work/report" 2>/dev/null \
+  || printf '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Sunglasses","rules":[]}},"results":[]}]}' > "$work/report"
+# The upload step runs only when this run wrote the report, so that no other file is ever sent as ours.
+if "$PY_BIN" -I "$HERE/lib/report.py" write "$report" < "$work/report" && [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "report=written" >> "$GITHUB_OUTPUT"
+fi
 
 # ------------------------------------------------------------------ summary --
 # Every bucket is counted separately. An incomplete or failed file is never

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The scan opens no file outside the checkout: links and named paths that lead out are reported, not read.
+"""The scan opens no file outside the checkout: links and named paths that lead out are reported and stay closed.
 
 usage: python3 -I tests/inside_guard.py   (SUNGLASSES_BIN and PYTHON_BIN as for entrypoint.sh)
 
