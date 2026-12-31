@@ -109,8 +109,7 @@ class Listing:
                         if entry.is_symlink():
                             self.link(entry.path, under, wanted)
                         elif entry.is_dir(follow_symlinks=False):
-                            if entry.name.lower() != ".git":          # git's own folder: no commit can put a file there
-                                stack.append((entry.path, under))
+                            stack.append((entry.path, under))        # `.git` too: a step of the workflow can put a file there
                         elif entry.is_file(follow_symlinks=False) and wanted(under):
                             self.found.add(bare(entry.path))
             except OSError:

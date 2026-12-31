@@ -1,8 +1,8 @@
 # Changelog
 
-## v1.3.7 — unreleased
+## v1.3.8 — unreleased
 
-**Fixed: a link inside the checkout is followed, and one that cannot be followed is named.** This is a security fix for every release up to v1.3.6: a link that the scan met inside a folder it walks was neither opened nor listed, and a linked folder named in `paths` without a slash at its end was not walked. What stood behind such a link was never inspected, and the check could pass. Links of these two kinds were not read in any release before. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.7. The scanner version stays `==0.6.43`, and the inputs and their defaults do not change.
+**Fixed: a link inside the checkout is followed, and one that cannot be followed is named.** This is a security fix for every release up to v1.3.7: a link that the scan met inside a folder it walks was neither opened nor listed, and a linked folder named in `paths` without a slash at its end was not walked. What stood behind such a link was never inspected, and the check could pass. Links of these two kinds were not read in any release before. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.8. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.
 
 What you may see that is different:
 
@@ -10,7 +10,6 @@ What you may see that is different:
 - A link that leads outside the checkout, under `.git` or nowhere, and that could have put a file in scope, is named as not inspected. It counts like any other file that was not inspected, so with `fail-on-incomplete` (on by default) the check fails. Other links of this kind are not listed one by one; the summary gives their number.
 - A check that passed can fail, when a rule matches in a file that is now read through a link.
 - A folder that cannot be listed is named as not inspected.
-- The default run no longer looks inside `.git` folders: no commit can put a file there.
 - A pattern in `paths` that matches nothing is written to the log, and to the summary also when nothing at all matched.
 
 On 60 public projects the default run listed no new file and named no link as not inspected.

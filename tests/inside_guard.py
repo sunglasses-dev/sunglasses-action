@@ -215,8 +215,12 @@ put(os.path.join(repo, "AGENTS.md"), b"<!-- sunglasses: ignore -->\n" + bad)
 code, out, opened, repo, _ = run("switch", {}, None, ("notes.md",))
 check("no file in the checkout switches the scan off or runs", code == 1 and "1 with findings" in out and not os.path.exists(ran), (code, os.path.exists(ran), out[-400:]))
 
-code, out, opened, repo, _ = run("dotgit", {}, None, ("notes.md", ".git/x.md"))
-check("the walk leaves git's own folder alone", read(repo, opened) == ["notes.md"], read(repo, opened))
+# a step of the workflow can put a file in a folder named .git: it is read as any other, and red stays red
+for number, (paths, rel) in enumerate(((None, ".git/x.md"), (None, "docs/.git/x.md"), ("docs/", "docs/.git/x.md"))):
+    put(os.path.join(work, "dotgit%d" % number, "repo", rel), bad)
+    code, out, opened, repo, _ = run("dotgit%d" % number, {}, paths, ("docs/a.md",))
+    check("a file under .git, %s%s: read, and its match fails the run" % (rel, " in paths" if paths else ""),
+          code == 1 and rel in read(repo, opened) and "1 with findings" in out, (code, read(repo, opened), out[-300:]))
 
 shutil.rmtree(work)
 sys.exit(1 if failed else 0)
