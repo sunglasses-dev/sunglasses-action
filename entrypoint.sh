@@ -48,76 +48,13 @@ report="sunglasses.sarif"
 "$PY_BIN" -I "$HERE/lib/report.py" clear "$report" < /dev/null
 
 # ---------------------------------------------------------------- discovery --
-# v1 dropped anything that was not a plain existing file, silently. A directory
-# in `paths` (which our own README documents: paths: "README.md docs/ prompts/")
-# matched nothing and vanished, so the job reported a green "1 clean, 1 scanned"
-# for a repo where two whole directories were never opened. Directories are now
-# walked, and a path that genuinely is not there is REPORTED rather than dropped.
-# The list is NUL-separated: with one name per line, a name that holds a line break was split into
-# pieces and the file itself was never opened.
-keep() { printf '%s\0' "${1#./}" >> "$list"; }
-add_path() {
-  case "$1" in /*|.|./*) ;; *) set -- "./$1" ;; esac          # find reads some names as words of its own; keep() takes the ./ off again
-  if [ -d "$1" ]; then
-    local p
-    while IFS= read -r -d '' p; do keep "$p"; done < <(find "$1" -type f -print0 2>/dev/null)
-  elif [ -f "$1" ]; then
-    keep "$1"
-  fi
+# What `paths` names, or the default set. A directory is walked, and a path that is not there is REPORTED
+# rather than dropped. The list is made in lib/listing.py, so that no file name is ever a word of this shell
+# or an argument of a tool while it is made. NUL-separated.
+"$PY_BIN" -I "$HERE/lib/listing.py" "$list" "$work/incomplete" "$work/notes" < /dev/null || {
+  echo "::error::Sunglasses could not make the list of files. Nothing was inspected."
+  exit 2
 }
-
-if [ -n "${INPUT_PATHS:-}" ]; then
-  # Two steps, so that a name a pattern finds is never split again: first the input into patterns (nothing
-  # expanded), then each pattern into names (nothing split).
-  set -f
-  for g in $INPUT_PATHS; do
-    set +f
-    matched=0
-    oifs="$IFS"; IFS=''
-    for f in $g; do
-      IFS="$oifs"
-      if [ -e "$f" ]; then
-        add_path "$f"
-        matched=1
-      fi
-    done
-    IFS="$oifs"
-    if [ "$matched" -eq 0 ]; then
-      case "$g" in
-        *'*'*|*'?'*|*'['*)
-          # An unmatched glob is ordinary configuration, not a missing file.
-          printf 'no files matched <code>%s</code>\n' "$(shown markdown "$g")" >> "$work/notes"
-          ;;
-        *)
-          # An explicit path the user asked us to scan and we could not: that is
-          # exactly the "asked for, never inspected" case this release exists to
-          # make visible, so it counts as incomplete rather than disappearing.
-          printf '%s\tnot found\n' "$(shown markdown "$g")" >> "$work/incomplete"
-          echo "::warning::Sunglasses could not scan '$(shown data "$g")': not found. It was NOT inspected."
-          ;;
-      esac
-    fi
-  done
-  set +f
-else
-  for p in README* readme* AGENTS.md AGENT.md CLAUDE.md GEMINI.md; do
-    # A broken link stays on the list, so that the scan reports it as a file it did not inspect.
-    if { [ -e "$p" ] || [ -L "$p" ]; } && [ ! -d "$p" ]; then keep "$p"; fi
-  done
-  while IFS= read -r -d '' p; do keep "$p"; done < <(find . -type f \( \
-       -name '*.md' \
-    -o -path './docs/*' \
-    -o -path './prompts/*' \
-    -o -path './.prompts/*' \
-    -o -path './.cursor/*' \
-    -o -path './.windsurf/*' \
-    -o -path './.claude/*' \
-    -o -name 'mcp.json' \
-    -o -name '*.mcp.json' \
-  \) -print0 2>/dev/null)
-fi
-
-LC_ALL=C sort -z -u "$list" > "$list.u" && mv "$list.u" "$list"
 
 # Before anything is opened: what resolves to a place outside the checkout leaves the list and is reported
 # as not inspected (lib/inside.py).
