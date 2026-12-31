@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.10 — unreleased
+## v1.3.10 — 2026-12-31
 
 The default scanner version is now `==0.6.45`. The scan itself is the same as with 0.6.44. Where `grade: true` is set, the grade now follows a value through a shell script: a file it fetches, a secrets file or the whole environment, passed on through a variable or a function and then run or sent out, is shown. So is a shell script that makes a program start by itself, and a file of the folder that a shell start file is made to load is opened and judged. A folder that graded `A` can read lower than on 0.6.44: open the line it shows and check what it runs.
 
