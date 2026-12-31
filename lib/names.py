@@ -2,25 +2,35 @@
 """A file name is a stranger's text (on a fork's pull request). This writes one for the four places it is printed.
 
 usage: names.py data|property|text|markdown <value>
-  data      the message of a workflow command: percent, CR and LF, as GitHub's toolkit escapes them, and no sign
-            that reorders text
+  data      the message of a workflow command: no hidden sign (a line break is written \\n or \\r, so none is drawn
+            inside a name), then percent as GitHub's toolkit escapes it
   property  a property of one, such as file=: percent, CR, LF, colon and comma. The name's own signs, all of them
-  text      a plain line of the step log: no line break, no control byte, no sign that reorders text, and no '##[',
-            which the runner reads as a command anywhere in a line
+  text      a plain line of the step log: no line break, no hidden sign, and no '##[', which the runner reads as a
+            command anywhere in a line
   markdown  the job summary: the text form, with HTML and Markdown signs written as character references
 """
 import re
 import sys
+import unicodedata
 
-_CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _MARKUP = re.compile(r"[&<>\"`*_\[\]~|\\]")
-# Unicode's bidirectional controls: a name that holds one is drawn in another order and can read as another name.
-_REORDER = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _SHORT = {"\r": "\\r", "\n": "\\n", "\t": "\\t"}
 
 
-def _in_order(value):
-    return _REORDER.sub(lambda m: "\\u%04x" % ord(m.group()), value)
+def _hidden(sign):
+    """The signs the scanner's own reports write as escapes (`display_name`): controls, signs that reorder or hide
+    text (zero-width, tags, old format signs), line and paragraph separators, and code points with no sign of their
+    own (a byte that is not UTF-8, private use, unassigned). tests/name_guard.py holds the two sets to each other."""
+    return unicodedata.category(sign) in ("Cc", "Cf", "Zl", "Zp", "Cs", "Co", "Cn")
+
+
+def _as_escape(sign):
+    code = ord(sign)
+    return _SHORT.get(sign) or ("\\x%02x" % code if code < 0x100 else "\\u%04x" % code if code < 0x10000 else "\\U%08x" % code)
+
+
+def _visible(value):
+    return "".join(_as_escape(sign) if _hidden(sign) else sign for sign in value)
 
 
 def _escaped(value):
@@ -28,7 +38,7 @@ def _escaped(value):
 
 
 def data(value):
-    return _escaped(_in_order(value))
+    return _escaped(_visible(value))          # visible first: the percent form of a line break is drawn as one
 
 
 def prop(value):
@@ -36,8 +46,7 @@ def prop(value):
 
 
 def text(value):
-    value = _CTRL.sub(lambda m: _SHORT.get(m.group(), "\\x%02x" % ord(m.group())), value)
-    return _in_order(value).replace("##[", "## [")
+    return _visible(value).replace("##[", "## [")
 
 
 def markdown(value):
