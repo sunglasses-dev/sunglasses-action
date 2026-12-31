@@ -81,7 +81,7 @@ The Action reports four separate outcomes, and never folds them together:
 |---|---|---|
 | **Inspected, nothing found** | none | no |
 | **Finding** | `::error … A Sunglasses rule matched in <file>: a line to read` | yes, unless `fail-on-threat: false` |
-| **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found, a link that could not be followed) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
+| **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found, a link that could not be followed, a folder that could not be listed, a pipe or other thing that is not a file) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
 | **Scan failed** (the scanner errored or crashed) | `::error … could not scan … It was NOT inspected` | **always** |
 
 A green check means *"every file we were asked to read, we read, and nothing fired"*. It does not mean "this repository is safe" — no scanner can promise that, and this one does not.

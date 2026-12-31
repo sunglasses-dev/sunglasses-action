@@ -164,7 +164,6 @@ NAMED = [
     ("two links at each other", {"docs/a.md": "b.md", "docs/b.md": "a.md"}, None, "'docs/a.md': a link that leads nowhere"),
     ("a link in a walked folder that leads outside", {"docs/o.md": "../../far/far.md"}, None, "'docs/o.md': " + SAID),
     ("a folder link that leads outside", {"vendor": "../far"}, None, "'vendor': " + SAID),
-    ("a named folder link with nothing behind it", {"agent": "hollow"}, "agent notes.md", "'agent': a link with no file to inspect behind it"),
     ("a named link that leads nowhere", {"x.md": "nothing.md"}, "x.md", "'x.md': a link that leads nowhere"),
     ("a pattern over a link that leads nowhere", {"x.md": "nothing.md"}, "x*", "'x.md': a link that leads nowhere"),
 ]
@@ -202,6 +201,37 @@ code, out, opened, repo, base = run("nomatch", {}, "none/[[:digit:]]*.md", ("not
 with open(os.path.join(base, "summary.md")) as handle:
     summary = handle.read()
 check("a pattern that matches nothing is named, also when nothing at all matched", "no files matched none/" in out and "no files matched <code>" in summary and not opened, (code, out[-300:], summary[-300:]))
+
+# a named link to a folder with no file in it is an empty folder: said, and nothing against the run
+os.makedirs(os.path.join(work, "hollow", "repo", "empty"))
+code, out, opened, repo, base = run("hollow", {"l": "empty"}, "l")
+with open(os.path.join(base, "summary.md")) as handle:
+    summary = handle.read()
+check("a named link to an empty folder: as the empty folder, and said", code == 0 and "l/ is a link to a folder with no file in it" in out
+      and "is a link to a folder with no file in it" in summary and "Nothing was inspected" in summary, (code, out[-300:], summary[-300:]))
+
+# what is neither a file, a folder nor a link is named when its name is in scope, and never opened
+for number, (paths, rel) in enumerate(((None, "docs/pipe.md"), (None, "README.md"), ("pipe.md notes.md", "pipe.md"), ("docs", "docs/p"))):
+    repo = os.path.join(work, "p%d" % number, "repo")
+    os.makedirs(os.path.dirname(os.path.join(repo, rel)), exist_ok=True)
+    os.mkfifo(os.path.join(repo, rel))
+    code, out, opened, repo, _ = run("p%d" % number, {}, paths)
+    check("a pipe at %s%s: named, not opened, the step fails" % (rel, " with paths" if paths else ""),
+          code == 1 and "'%s': not a file or a folder" % rel in out and rel not in read(repo, opened), (code, read(repo, opened), out[-300:]))
+
+# a link that is named is not in the count of those left out as well
+code, out, opened, repo, base = run("counted", {"README": "../far/far.md"}, None, ("docs/a.md",))
+with open(os.path.join(base, "summary.md")) as handle:
+    summary = handle.read()
+check("a named link is not counted as left out too", code == 1 and "'README': " + SAID in out and "left out:" not in summary, (code, summary[-300:]))
+
+if os.getuid():          # root reads a folder whatever its mode
+    repo = os.path.join(work, "locked", "repo")
+    os.makedirs(os.path.join(repo, "docs", "locked"))
+    os.chmod(os.path.join(repo, "docs", "locked"), 0)
+    code, out, opened, repo, _ = run("locked", {}, None)
+    os.chmod(os.path.join(repo, "docs", "locked"), 0o755)
+    check("a folder that cannot be listed is named by its own path", code == 1 and "'docs/locked': the folder could not be listed" in out, (code, out[-300:]))
 
 # nothing in the checkout switches the scan off for another file: files that try, and code that would mark that it ran
 bad = open(os.path.join(HERE, "fixtures", "threat", "README.md"), "rb").read()

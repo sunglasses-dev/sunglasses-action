@@ -43,7 +43,7 @@ def agent_file(name):
 
 NOWHERE = "a link that leads nowhere"
 NOT_A_FILE = "a link to something that is not a file or a folder"
-EMPTY = "a link with no file to inspect behind it"
+SPECIAL = "not a file or a folder"          # a pipe, a socket, a device: a step of the workflow can leave one
 
 
 class Listing:
@@ -56,6 +56,7 @@ class Listing:
         self.walked = set()         # (resolved folder, under one of FOLDERS): cuts loops
         self.left_out = set()       # links not followed that could not have put a file in scope
         self.waiting = []           # (link name, resolved folder, name it is walked under)
+        self.hollow = []            # named links to a folder with no file in it
 
     def resolved(self, path):
         return bare(os.path.relpath(os.path.realpath(path), self.root))
@@ -110,8 +111,11 @@ class Listing:
                             self.link(entry.path, under, wanted)
                         elif entry.is_dir(follow_symlinks=False):
                             stack.append((entry.path, under))        # `.git` too: a step of the workflow can put a file there
-                        elif entry.is_file(follow_symlinks=False) and wanted(under):
-                            self.found.add(bare(entry.path))
+                        elif wanted(under):
+                            if entry.is_file(follow_symlinks=False):
+                                self.found.add(bare(entry.path))
+                            else:
+                                self.refuse(entry.path, SPECIAL)
             except OSError:
                 self.unlisted.append(folder)          # said, not passed over: what is in it was not looked at
 
@@ -147,8 +151,10 @@ class Listing:
         for name in at_root:
             if os.path.islink(name):
                 self.link(name, bare(name), lambda _name: True)
-            elif os.path.lexists(name) and not os.path.isdir(name):
+            elif os.path.isfile(name):
                 self.found.add(bare(name))
+            elif os.path.lexists(name) and not os.path.isdir(name):
+                self.refuse(name, SPECIAL)
         self.walk(".", "", wanted)
         self.follow(wanted)
 
@@ -182,8 +188,8 @@ class Listing:
             if linked:
                 if self.behind(top):
                     self.followed[bare(hit).rstrip("/")] = (top, True)
-                else:
-                    self.refuse(hit, EMPTY)
+                else:          # as a folder with no file in it named by its own path: nothing against the run
+                    self.hollow.append(bare(hit).rstrip("/"))
         elif os.path.isfile(hit):
             if linked:
                 self.followed[bare(hit)] = (self.resolved(hit), False)
@@ -191,6 +197,8 @@ class Listing:
                 self.found.add(bare(hit))
         elif linked or os.path.islink(hit):
             self.refuse(hit, NOT_A_FILE if os.path.exists(hit) else NOWHERE)
+        else:
+            self.refuse(hit, SPECIAL)
 
 
 def words_of(path):
@@ -215,7 +223,7 @@ def main(argv):
     with open(argv[0], "wb") as handle:
         handle.write(b"".join(name + b"\0" for name in sorted(os.fsencode(n) for n in listing.found)))
     refused = ([(w, "not found", "not found") for w in listing.missing]
-               + [(slashed(f), "folder not listed", "the folder could not be listed") for f in listing.unlisted]
+               + [(bare(f), "folder not listed", "the folder could not be listed") for f in listing.unlisted]
                + [(name, why, why) for name, why in sorted(listing.refused.items())])
     with open(argv[1], "ab") as handle:
         for word, why, said in refused:
@@ -223,9 +231,13 @@ def main(argv):
             command = "::warning::Sunglasses could not scan '%s': %s. It was NOT inspected.\n" % (names.data(word), said)
             sys.stdout.buffer.write(command.encode("utf-8", "surrogateescape"))
     with open(argv[2], "ab") as handle:
-        if listing.left_out:
+        left_out = listing.left_out - set(listing.refused)          # a link that is named is not counted here too
+        if left_out:
             handle.write(("links that lead outside the checkout or nowhere and could not have put a file in scope, "
-                          "left out: %d\n" % len(listing.left_out)).encode("utf-8"))
+                          "left out: %d\n" % len(left_out)).encode("utf-8"))
+        for link in listing.hollow:
+            handle.write(("<code>%s/</code> is a link to a folder with no file in it\n" % names.markdown(link)).encode("utf-8", "replace"))
+            sys.stdout.buffer.write(("Sunglasses: %s/ is a link to a folder with no file in it\n" % names.text(link)).encode("utf-8", "replace"))
         for word in listing.unmatched:
             sys.stdout.buffer.write(("Sunglasses: no files matched %s\n" % names.text(word)).encode("utf-8", "replace"))
             handle.write(("no files matched <code>%s</code>\n" % names.markdown(word)).encode("utf-8", "replace"))

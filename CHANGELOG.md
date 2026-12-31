@@ -9,7 +9,7 @@ What you may see that is different:
 - A link to a file or folder inside the checkout is followed, in the default run and with `paths`. The log and the summary name the link and what it leads to.
 - A link that leads outside the checkout, under `.git` or nowhere, and that could have put a file in scope, is named as not inspected. It counts like any other file that was not inspected, so with `fail-on-incomplete` (on by default) the check fails. Other links of this kind are not listed one by one; the summary gives their number.
 - A check that passed can fail, when a rule matches in a file that is now read through a link.
-- A folder that cannot be listed is named as not inspected.
+- A folder that cannot be listed is named as not inspected, and so is a pipe, a socket or a device whose name is in scope (no commit can hold one; a workflow step can leave one). It is not opened.
 - A pattern in `paths` that matches nothing is written to the log, and to the summary also when nothing at all matched.
 
 On 60 public projects the default run listed no new file and named no link as not inspected.
