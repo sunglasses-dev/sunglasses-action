@@ -128,10 +128,47 @@ code, out, opened, repo, _ = run("asnamed", {}, "../far/far.md notes.md")
 check("a path written to lead outside is said as written", "'../far/far.md'" in out, out[-500:])
 
 code, out, opened, repo, _ = run("inside", {"AGENTS.md": "docs/real.md"}, None, ("docs/real.md",))
-check("a link that stays inside is read as before", code == 0 and SAID not in out and "inspected, nothing found: AGENTS.md" in out and not outside(opened, repo), (code, out[-400:]))
+check("a link that stays inside is followed, and both names are said", code == 0 and SAID not in out and "AGENTS.md is a link, inspected as docs/real.md" in out and not outside(opened, repo), (code, out[-400:]))
 
 code, out, opened, repo, _ = run("broken", {"CLAUDE.md": "gone.md"}, None)
-check("a broken link with its target inside is reported as before", code == 1 and SAID not in out and "could not scan CLAUDE.md" in out, (code, out[-400:]))
+check("a broken link with its target inside is named as not inspected", code == 1 and SAID not in out and "'CLAUDE.md': a link that leads nowhere" in out, (code, out[-400:]))
+
+
+# links that stay inside are followed: each real file read once, in scope when any of its names is
+def read(repo, opened):
+    return sorted(os.path.relpath(p, repo) for p in opened)
+
+
+FOLLOWED = [
+    ("a root name over a file of another kind", {"CLAUDE.md": "notes/real.txt"}, None, ("notes/real.txt",), ["notes/real.txt"]),
+    ("a link in docs over a file elsewhere", {"docs/x.md": "../data/t.txt"}, None, ("data/t.txt",), ["data/t.txt"]),
+    ("a folder link that puts its files in scope", {".claude": "config"}, None, ("config/a.txt",), ["config/a.txt"]),
+    ("one file under three names", {"AGENTS.md": "docs/real.md", "CLAUDE.md": "docs/real.md"}, None, ("docs/real.md",), ["docs/real.md"]),
+    ("a folder link that loops", {"docs/loop": ".."}, None, ("docs/a.md", "b.txt"), ["b.txt", "docs/a.md"]),
+    ("a folder link named by paths", {"agent": "store"}, "agent", ("store/a.md", "store/sub/b.txt"), ["store/a.md", "store/sub/b.txt"]),
+    ("a folder link a pattern matches", {"agent": "store"}, "age*/", ("store/a.md",), ["store/a.md"]),
+    ("a file link named by paths", {"x.md": "data/t.txt"}, "x.md", ("data/t.txt",), ["data/t.txt"]),
+]
+for number, (label, links, paths, files, want) in enumerate(FOLLOWED):
+    code, out, opened, repo, _ = run("f%d" % number, links, paths, files)
+    check("%s: read once, under its own name" % label, code == 0 and read(repo, opened) == want and " is a link, inspected as " in out, (code, read(repo, opened), out[-400:]))
+
+NAMED = [
+    ("a link in a walked folder that leads nowhere", {"docs/gone.md": "nothing.md"}, None, "'docs/gone.md': a link that leads nowhere"),
+    ("two links at each other", {"docs/a.md": "b.md", "docs/b.md": "a.md"}, None, "'docs/a.md': a link that leads nowhere"),
+    ("a link in a walked folder that leads outside", {"docs/o.md": "../../far/far.md"}, None, "'docs/o.md': " + SAID),
+    ("a folder link that leads outside", {"vendor": "../far"}, None, "'vendor': " + SAID),
+    ("a named folder link with nothing behind it", {"agent": "hollow"}, "agent notes.md", "'agent': a link with no file to inspect behind it"),
+    ("a named link that leads nowhere", {"x.md": "nothing.md"}, "x.md", "'x.md': a link that leads nowhere"),
+    ("a pattern over a link that leads nowhere", {"x.md": "nothing.md"}, "x*", "'x.md': a link that leads nowhere"),
+]
+for number, (label, links, paths, line) in enumerate(NAMED):
+    os.makedirs(os.path.join(work, "n%d" % number, "repo", "hollow"))
+    code, out, opened, repo, _ = run("n%d" % number, links, paths)
+    check("%s: named as not inspected, and the step fails" % label, code == 1 and line in out and not outside(opened, repo) and "nothing to scan" not in out.lower(), (code, out[-500:]))
+
+code, out, opened, repo, _ = run("dotgit", {}, None, ("notes.md", ".git/x.md"))
+check("the walk leaves git's own folder alone", read(repo, opened) == ["notes.md"], read(repo, opened))
 
 shutil.rmtree(work)
 sys.exit(1 if failed else 0)

@@ -5,6 +5,9 @@ usage: listing.py <list> <incomplete> <notes>    (INPUT_PATHS from the environme
 
 A file name is a stranger's text on a fork's pull request. The list is made here, so that no name is ever a
 word of a shell or an argument of a tool while it is made. The entry only reads the list and makes its calls.
+A link is followed only when it resolves to a file or a folder inside the checkout (lib/inside.py decides).
+The list then holds the resolved name, so a file reached under several names is read once, and it is in scope
+when any one of its names is. A link that is not followed is named as not inspected.
 Standard library only.
 """
 import glob
@@ -13,6 +16,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the Action's own lib, never the folder that is read
+import inside  # noqa: E402
 import names  # noqa: E402
 
 ROOT_PATTERNS = ("README*", "readme*")
@@ -35,65 +39,157 @@ def agent_file(name):
     return last.endswith(".md") or name.startswith(FOLDERS) or last == "mcp.json" or last.endswith(".mcp.json")
 
 
-def regular_files(top, unlisted):
-    """Every regular file under the folder `top`. No link is followed or listed, `top` itself included."""
-    if os.path.islink(top):
-        return
-    stack = [top]
-    while stack:
-        folder = stack.pop()
-        try:
-            with os.scandir(folder) as entries:
-                for entry in entries:
-                    if entry.is_dir(follow_symlinks=False):
-                        stack.append(entry.path)
-                    elif entry.is_file(follow_symlinks=False):
-                        yield entry.path
-        except OSError:
-            unlisted.append(folder)          # said, not passed over: what is in it was not looked at
+NOWHERE = "a link that leads nowhere"
+NOT_A_FILE = "a link to something that is not a file or a folder"
+EMPTY = "a link with no file to inspect behind it"
+
+
+class Listing:
+    def __init__(self):
+        self.root = os.path.realpath(os.getcwd())
+        self.found = set()          # what the scan opens
+        self.refused = {}           # name -> why, named as not inspected
+        self.missing, self.unmatched, self.unlisted = [], [], []
+        self.followed = {}          # link name -> (resolved name, is a folder)
+        self.walked = set()         # (resolved folder, under one of FOLDERS): cuts loops
+        self.waiting = []           # (link name, resolved folder, name it is walked under)
+
+    def resolved(self, path):
+        return bare(os.path.relpath(os.path.realpath(path), self.root))
+
+    def is_linked(self, path):
+        return os.path.normcase(os.path.realpath(path)) != os.path.normcase(os.path.normpath(os.path.join(self.root, path)))
+
+    def refuse(self, name, why):
+        self.refused.setdefault(bare(name), why)
+
+    def link(self, path, name, wanted):
+        """A link met at `path`, known under `name`: listed, queued as a folder, or refused."""
+        if not inside.reads_inside(path, self.root):
+            self.refuse(path, inside.WHY)
+        elif os.path.isdir(path):
+            self.waiting.append((bare(path), self.resolved(path), name))
+        elif os.path.isfile(path):
+            if wanted(name):
+                self.found.add(self.resolved(path))
+                self.followed[bare(path)] = (self.resolved(path), False)
+        else:
+            self.refuse(path, NOT_A_FILE if os.path.exists(path) else NOWHERE)
+
+    def walk(self, top, name, wanted):
+        """Every regular file under the folder `top`, whose files are known as `name`/...; links met are sorted out."""
+        stack = [(top, name)]
+        while stack:
+            folder, known = stack.pop()
+            key = (os.path.realpath(folder), bare(known + "/").startswith(FOLDERS))
+            if key in self.walked:
+                continue
+            self.walked.add(key)
+            try:
+                with os.scandir(folder) as entries:
+                    for entry in sorted(entries, key=lambda e: e.name):
+                        under = bare(entry.name if known in ("", ".") else os.path.join(known, entry.name))
+                        if entry.is_symlink():
+                            self.link(entry.path, under, wanted)
+                        elif entry.is_dir(follow_symlinks=False):
+                            if entry.name.lower() != ".git":          # git's own folder: no commit can put a file there
+                                stack.append((entry.path, under))
+                        elif entry.is_file(follow_symlinks=False) and wanted(under):
+                            self.found.add(bare(entry.path))
+            except OSError:
+                self.unlisted.append(folder)          # said, not passed over: what is in it was not looked at
+
+    def follow(self, wanted):
+        """The folders behind the links, after the folders that are there as themselves."""
+        while self.waiting:
+            link, real, name = self.waiting.pop(0)
+            self.walk(real, name, wanted)
+            if real == "." or any(n.startswith(real + "/") for n in self.found):
+                self.followed[link] = (real, True)
+
+    def default(self):
+        def wanted(name):
+            return agent_file(name)
+
+        at_root = [hit for pattern in ROOT_PATTERNS for hit in glob.glob(pattern)] + list(ROOT_NAMES)
+        for name in at_root:
+            if os.path.islink(name):
+                self.link(name, bare(name), lambda _name: True)
+            elif os.path.lexists(name) and not os.path.isdir(name):
+                self.found.add(bare(name))
+        self.walk(".", "", wanted)
+        self.follow(wanted)
+
+    def named(self, paths):
+        def wanted(_name):
+            return True
+
+        for word in re.split(r"[ \t\n]+", paths):
+            if not word:
+                continue
+            pattern = bool(re.search(r"[*?\[]", word))
+            # A word that matches nothing as a pattern is read as the name itself.
+            hits = [h for h in glob.glob(word.replace("[^", "[!")) or [word] if os.path.lexists(h)]
+            for hit in hits:
+                self.hit(word, pattern, hit, wanted)
+            if not hits:
+                (self.unmatched if pattern else self.missing).append(word)
+
+    def hit(self, word, pattern, hit, wanted):
+        if not inside.reads_inside(hit, self.root):
+            # A pattern that reaches outside by how it is written is named itself, never the names it found there.
+            if pattern and (os.path.isabs(hit) or ".." in hit.split("/")):
+                self.refuse(word, inside.WHY)
+            else:
+                self.refuse(inside.the_way_out(hit, self.root), inside.WHY)
+            return
+        linked = self.is_linked(hit)
+        if os.path.isdir(hit):
+            top = self.resolved(hit) if linked else hit
+            self.walk(top, bare(hit), wanted)
+            self.follow(wanted)
+            if linked:
+                if top == "." or any(n.startswith(top + "/") for n in self.found):
+                    self.followed[bare(hit).rstrip("/")] = (top, True)
+                else:
+                    self.refuse(hit, EMPTY)
+        elif os.path.isfile(hit):
+            self.found.add(self.resolved(hit) if linked else bare(hit))
+            if linked:
+                self.followed[bare(hit)] = (self.resolved(hit), False)
+        elif linked or os.path.islink(hit):
+            self.refuse(hit, NOT_A_FILE if os.path.exists(hit) else NOWHERE)
 
 
 def listed(paths):
-    """(names, paths that are not there, patterns that matched nothing, folders that could not be listed)."""
-    found, missing, unmatched, unlisted = set(), [], [], []
-    if not paths:
-        at_root = [hit for pattern in ROOT_PATTERNS for hit in glob.glob(pattern)] + list(ROOT_NAMES)
-        for name in at_root:
-            # A link that leads nowhere stays on the list, so that the scan reports it as not inspected.
-            if os.path.lexists(name) and not os.path.isdir(name):
-                found.add(bare(name))
-        found.update(bare(p) for p in regular_files(".", unlisted) if agent_file(bare(p)))
-        return found, missing, unmatched, unlisted
-    for word in re.split(r"[ \t\n]+", paths):
-        if not word:
-            continue
-        # A word that matches nothing as a pattern is read as the name itself.
-        hits = [h for h in glob.glob(word.replace("[^", "[!")) or [word] if os.path.exists(h)]
-        for hit in hits:
-            if os.path.isdir(hit):
-                found.update(bare(p) for p in regular_files(hit, unlisted))
-            elif os.path.isfile(hit):
-                found.add(bare(hit))
-        if not hits:
-            (unmatched if re.search(r"[*?\[]", word) else missing).append(word)
-    return found, missing, unmatched, unlisted
+    listing = Listing()
+    listing.named(paths) if paths else listing.default()
+    return listing
 
 
 def main(argv):
     if len(argv) != 3:
         sys.exit("usage: listing.py <list> <incomplete> <notes>")
-    found, missing, unmatched, unlisted = listed(os.environ.get("INPUT_PATHS", ""))
+    listing = listed(os.environ.get("INPUT_PATHS", ""))
     with open(argv[0], "wb") as handle:
-        handle.write(b"".join(name + b"\0" for name in sorted(os.fsencode(n) for n in found)))
+        handle.write(b"".join(name + b"\0" for name in sorted(os.fsencode(n) for n in listing.found)))
+    refused = ([(w, "not found", "not found") for w in listing.missing]
+               + [(slashed(f), "folder not listed", "the folder could not be listed") for f in listing.unlisted]
+               + [(name, why, why) for name, why in sorted(listing.refused.items())])
     with open(argv[1], "ab") as handle:
-        for word, why, said in ([(w, "not found", "not found") for w in missing]
-                                + [(slashed(f), "folder not listed", "the folder could not be listed") for f in unlisted]):
+        for word, why, said in refused:
             handle.write(("%s\t%s\n" % (names.markdown(word), why)).encode("utf-8", "replace"))
             command = "::warning::Sunglasses could not scan '%s': %s. It was NOT inspected.\n" % (names.data(word), said)
             sys.stdout.buffer.write(command.encode("utf-8", "surrogateescape"))
     with open(argv[2], "ab") as handle:
-        for word in unmatched:
+        for word in listing.unmatched:
             handle.write(("no files matched <code>%s</code>\n" % names.markdown(word)).encode("utf-8", "replace"))
+        for link, (real, folder) in sorted(listing.followed.items()):
+            tail = "/" if folder else ""
+            handle.write(("<code>%s</code> is a link: inspected as <code>%s</code>\n"
+                          % (names.markdown(link + tail), names.markdown(real + tail))).encode("utf-8", "replace"))
+            line = "Sunglasses: %s is a link, inspected as %s\n" % (names.text(link + tail), names.text(real + tail))
+            sys.stdout.buffer.write(line.encode("utf-8", "replace"))
 
 
 if __name__ == "__main__":
