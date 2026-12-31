@@ -2,6 +2,7 @@
 """The scan reads inside the checkout and nowhere else. Run once over the finished list, before anything is opened.
 
 usage: inside.py <list> <incomplete>    (the list NUL-separated, run in the checkout)
+       inside.py check <path>            exit 0 when the one path resolves inside, 3 when it does not
 
 A name stays when the path it resolves to is the checkout or below it. A link that lands under .git counts as
 outside, and so does a way through /proc or /dev, where the same words mean another file to another process.
@@ -74,9 +75,11 @@ def the_way_out(name, root):
 
 
 def main(argv):
-    if len(argv) != 2:
-        sys.exit("usage: inside.py <list> <incomplete>")
     root = os.path.realpath(os.getcwd())
+    if len(argv) == 2 and argv[0] == "check":
+        sys.exit(0 if reads_inside(argv[1], root) else 3)
+    if len(argv) != 2:
+        sys.exit("usage: inside.py <list> <incomplete> | inside.py check <path>")
     with open(argv[0], "rb") as handle:
         found = [os.fsdecode(n) for n in handle.read().split(b"\0") if n]
     kept, out = [], []

@@ -93,6 +93,37 @@ for number, (label, links, paths) in enumerate(CASES):
 code, out, opened, repo, _ = run("folder", {"sub": "../far"}, "sub/*.md")
 check("a folder link is named, not what stands behind it", "'sub'" in out and "far.md" not in out, out[-500:])
 
+# the grade step: the folder it is given must resolve inside the checkout before the scanner is started
+def grade(case, links, grade_path, files=("notes.md",)):
+    _, _, _, repo, base = run(case, links, None, files)
+    put(os.path.join(base, "far", "d", "CLAUDE.md"))
+    put(os.path.join(repo, "store", "d", "CLAUDE.md"))
+    started = os.path.join(base, "started")
+    probe = os.path.join(base, "probe")
+    with open(probe, "w") as handle:
+        handle.write('#!/bin/sh\ncase "$*" in *--help*) exit 0 ;; esac\necho "$2" >> "%s"\necho "Grade: A"\n' % started)
+    os.chmod(probe, 0o755)
+    env = dict(os.environ, SUNGLASSES_BIN=probe, GITHUB_STEP_SUMMARY=os.path.join(base, "grade.md"), INPUT_GRADE_PATH=grade_path, INPUT_FAIL_BELOW="", INPUT_GRADE_EXCLUDE="")
+    done = subprocess.run(["bash", os.path.join(ROOT, "grade.sh")], cwd=repo, env=env, capture_output=True, timeout=600)
+    return done.returncode, done.stdout.decode("utf-8", "replace"), os.path.exists(started)
+
+
+OUT_LINE = "' leads outside the checkout. The grade did not run."
+for number, (label, links, given) in enumerate((
+        ("through a linked folder", {"docs/more": "../../far"}, "docs/more/d"),
+        ("a linked folder with a dot after it", {"docs/more": "../../far/d"}, "docs/more/."),
+        ("a link then dot-dot", {"agent": "../far/d"}, "agent/../d"),
+        ("a folder link", {"agent": "../far/d"}, "agent"),
+        ("a folder link with a slash", {"agent": "../far/d"}, "agent/"),
+        ("a file link as the folder", {"CLAUDE.md": "../far/d/CLAUDE.md"}, "CLAUDE.md"),
+        ("a path written to lead outside", {}, "../far/d"),
+        ("a path with a line break in it", {}, "../far/d\n::warning::x"))):
+    code, out, started = grade("g%d" % number, links, given)
+    check("grade, %s: the scanner is not started, one error line" % label, code == 2 and not started and len(out.splitlines()) == 1 and out.startswith("::error::grade-path '") and OUT_LINE in out, (code, started, out[-300:]))
+for number, (label, links, given) in enumerate((("the default", {}, "."), ("a link that stays inside", {"docs/more": "../store"}, "docs/more/d"))):
+    code, out, started = grade("ok%d" % number, links, given)
+    check("grade, %s: read as before" % label, code == 0 and started and OUT_LINE not in out, (code, started, out[-300:]))
+
 code, out, opened, repo, _ = run("asnamed", {}, "../far/far.md notes.md")
 check("a path written to lead outside is said as written", "'../far/far.md'" in out, out[-500:])
 
