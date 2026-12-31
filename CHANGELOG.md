@@ -12,7 +12,7 @@ What you may see that is different:
 - A folder that cannot be listed is named as not inspected, and so is a pipe, a socket or a device whose name is in scope (no commit can hold one; a workflow step can leave one). It is not opened.
 - A pattern in `paths` that matches nothing is written to the log, and to the summary also when nothing at all matched.
 
-On 60 public projects the default run listed no new file and named no link as not inspected.
+On 60 public projects the default run read no file it had not read before; four files are now read a second time, under a link's name; no link was named as not inspected.
 
 ## v1.3.7 — 2026-12-30
 

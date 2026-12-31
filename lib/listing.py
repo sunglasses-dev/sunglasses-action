@@ -181,13 +181,13 @@ class Listing:
             # scanner can go by the folders in a name. Another word's walk of the same folder does not stand for this one.
             before, self.walked = self.walked, set()
             self.walk(hit, bare(hit), wanted)
-            self.walked |= before
+            self.walked = before          # this walk's own cut is thrown away: follow() goes by what was read under real names
             self.follow(wanted)
             if linked:
                 top = bare(hit).rstrip("/")
                 if self.behind(top):
                     self.followed[top] = (self.resolved(hit), True)
-                elif top not in self.unlisted:          # as an empty folder named by its own path: nothing against the run
+                elif top not in self.unlisted and top not in self.hollow:          # as an empty folder named by its own path: nothing against the run
                     self.hollow.append(top)
         elif os.path.isfile(hit):
             if linked:

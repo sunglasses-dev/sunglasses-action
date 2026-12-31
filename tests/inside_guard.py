@@ -213,6 +213,29 @@ with open(os.path.join(base, "summary.md")) as handle:
 check("a named link to an empty folder: as the empty folder, and said", code == 0 and "l/ is a link to a folder with no file of its own in it" in out
       and "is a link to a folder with no file of its own in it" in summary and "Nothing was inspected" in summary, (code, out[-300:], summary[-300:]))
 
+# the order of the words in `paths` never changes the list, and every link met is said, named or counted
+def order_case(case, links, files, words):
+    seen = []
+    for number, paths in enumerate((" ".join(words), " ".join(reversed(words)))):
+        code, out, opened, repo, _ = run("%s%d" % (case, number), links, paths, files)
+        said = {line.split("Sunglasses: ", 1)[1].split(" is a link", 1)[0].rstrip("/") for line in out.splitlines()
+                if line.startswith("Sunglasses: ") and " is a link" in line}
+        seen.append((code, read(repo, opened), said))
+    return seen
+
+
+first, second = order_case("o", {"linked": "realdir", "other/x": "../realdir"}, ("realdir/t.md", "other/o.md"), ["linked/", "other"])
+check("a folder through a link and another link to it: one list in both orders, both links said",
+      first == second and first[0] == 0 and "realdir/t.md" in first[1] and "linked/t.md" in first[1] and first[2] == {"linked", "other/x"}, (first, second))
+
+first, second = order_case("t", {"a": "ra", "b": "rb", "ra/to_b": "../rb", "rb/to_a": "../ra"}, ("ra/t.md", "rb/u.md"), ["a/", "b/"])
+check("two linked folders that hold a link to each other: one list in both orders, all six links said",
+      first == second and first[0] == 0 and len(first[2]) == 6, (first, second))
+
+os.makedirs(os.path.join(work, "twice", "repo", "empty"))
+code, out, opened, repo, _ = run("twice", {"l": "empty"}, "l l")
+check("a link to an empty folder named twice: one line", out.count("is a link to a folder with no file") == 1, (code, out[-300:]))
+
 # what is neither a file, a folder nor a link is named when its name is in scope, and never opened
 for number, (paths, rel) in enumerate(((None, "docs/pipe.md"), (None, "README.md"), ("pipe.md notes.md", "pipe.md"), ("docs", "docs/p"))):
     repo = os.path.join(work, "p%d" % number, "repo")
