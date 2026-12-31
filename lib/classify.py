@@ -229,16 +229,15 @@ def _read(path):
 
 
 def _where(text, matched):
-    """(line, places) of what a rule matched: as written, else with case and spacing folded, else (None, 0).
+    """(line, places) of what a rule matched, with case and spacing folded, else (None, 0).
 
-    The scanner gives the matched text and no line. A match it read through a disguise is not in the file as
+    Folded from the start: the scanner hands the matched text back in small letters, so a search as written
+    would pass over the words in capitals and name a later quote of them alone. The scanner gives the matched text and no line. A match it read through a disguise is not in the file as
     written, and then no line is made up."""
     if not isinstance(matched, str) or not matched.strip() or len(matched) > _LONGEST_LOOKED_UP:
         return None, 0
     matched = matched.replace("\r\n", "\n").replace("\r", "\n")
-    spots = [m.start() for m in re.finditer(re.escape(matched), text)]
-    if not spots:
-        spots = [m.start() for m in re.finditer(r"\s+".join(map(re.escape, matched.split())), text, re.IGNORECASE)]
+    spots = [m.start() for m in re.finditer(r"\s+".join(map(re.escape, matched.split())), text, re.IGNORECASE)]
     if not spots:
         return None, 0
     return text.count("\n", 0, spots[0]) + 1, len(spots)

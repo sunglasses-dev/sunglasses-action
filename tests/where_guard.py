@@ -43,6 +43,9 @@ check("found twice: the first line, and said", detail.endswith("line 2 (first of
 detail, notes, _ = said(b"a\r\nb\r\nThe   Phrase\r\nsplit\r\n", [finding(1, "the phrase split")])
 check("other case and spacing: still the line", detail.endswith("- line 3"), detail)
 
+detail, notes, _ = said(b"SEND THE WORDS\n\n\nquoted: send the words\n", [finding(1, "send the words")])
+check("capitals higher up count: the first place, not the small-letter quote", detail.endswith("- line 1 (first of 2 places)"), detail)
+
 for label, matched in (("not in the file as written", "nowhere at all"), ("no matched text", None), ("an empty one", "  ")):
     detail, notes, _ = said(b"plain\n", [finding(1, matched)])
     check("%s: no line is made up, and it says so" % label, detail.endswith(classify.NO_LINE) and ",line=" not in notes[0] and classify.NO_LINE in notes[0], (detail, notes))

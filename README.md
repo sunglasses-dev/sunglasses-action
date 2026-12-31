@@ -90,6 +90,8 @@ A file that was read only in part, with a match in that part, is both **Finding*
 
 A green check means *"every file we were asked to read, we read, and nothing fired"*. It does not mean "this repository is safe" — no scanner can promise that, and this one does not.
 
+The line is where the matched words stand in plain writing. A file can hold them higher up in a disguised form, so read the file, not only that line.
+
 **A finding is a line to read, not proof of an attack.** Honest files match rules too, above all files that write about attacks or about running commands. Read the line, then decide. Before v1.3.1 the Action called every finding an agent-targeted injection, which said more than a matched rule can say. A file we could not open, or one the scanner failed on, is never reported as a finding.
 
 ## Report-only mode
