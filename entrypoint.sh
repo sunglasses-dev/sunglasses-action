@@ -107,6 +107,14 @@ threats=0
 incomplete="$skipped_pre"
 errors=0
 clean=0
+both=0
+
+# not_inspected <file> <reason>
+not_inspected() {
+  incomplete=$((incomplete + 1))
+  printf '%s\t%s\n' "$(shown markdown "$1")" "$(shown markdown "${2:-not fully inspected}")" >> "$work/incomplete"
+  echo "::warning file=$(shown property "$1")::not inspected: $(shown data "${2:-the file was not fully inspected}")"
+}
 
 while IFS= read -r -d '' f; do
   [ -n "$f" ] || continue
@@ -129,6 +137,7 @@ while IFS= read -r -d '' f; do
   kind="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print(json.load(sys.stdin).get("kind","error"))' 2>/dev/null)"
   reason="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print("; ".join(json.load(sys.stdin).get("reasons") or []))' 2>/dev/null)"
   detail="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print(json.load(sys.stdin).get("detail",""))' 2>/dev/null)"
+  partly="$(printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;print("yes" if json.load(sys.stdin).get("partly") else "")' 2>/dev/null)"
   [ -n "$kind" ] || kind="error"
 
   case "$kind" in
@@ -149,11 +158,14 @@ while IFS= read -r -d '' f; do
         printf '%s\n' "$detail" | head -40
         printf '```\n</details>\n'
       } >> "$summary"
+      # Read only in part: the match stands, and the file is named and counted as not inspected too.
+      if [ -n "$partly" ]; then
+        both=$((both + 1))
+        not_inspected "$f" "$reason"
+      fi
       ;;
     incomplete)
-      incomplete=$((incomplete + 1))
-      printf '%s\t%s\n' "$(shown markdown "$f")" "$(shown markdown "${reason:-not fully inspected}")" >> "$work/incomplete"
-      echo "::warning file=$(shown property "$f")::not inspected: $(shown data "${reason:-the file was not fully inspected}")"
+      not_inspected "$f" "$reason"
       ;;
     clean)
       clean=$((clean + 1))
@@ -180,7 +192,8 @@ fi
 # ------------------------------------------------------------------ summary --
 # Every bucket is counted separately. An incomplete or failed file is never
 # folded into "clean" -- that fold is the bug this release exists to remove.
-inspected=$((clean + threats))
+# A file that is a finding and not inspected is not counted as inspected.
+inspected=$((clean + threats - both))
 {
   printf '\n| outcome | files |\n|---|---|\n'
   printf '| ⛔ a rule matched, a line to read | %s |\n' "$threats"

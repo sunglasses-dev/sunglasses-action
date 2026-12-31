@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.9 — unreleased
+
+**Fixed: a file that was read only in part, with a match in that part, is now also named and counted as not inspected.** This is a security fix for every release from v1.1.0 to v1.3.8: such a file was counted as inspected with findings, and no line said that the rest of it was never read. With `fail-on-threat: false` and `fail-on-incomplete` on, the check could pass. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.9. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.
+
+What you may see that is different:
+
+- Such a file keeps its finding and its row in the SARIF report, and is listed as not inspected with the scanner's reason.
+- It counts as "with findings" and as "not inspected", and no longer as "inspected".
+- A check that passed can fail: `fail-on-incomplete` (on by default) now counts such a file, whatever `fail-on-threat` says.
+
 ## v1.3.8 — 2026-12-30
 
 **Fixed: a link inside the checkout is followed, and one that cannot be followed is named.** This is a security fix for every release up to v1.3.7: a link that the scan met inside a folder it walks was neither opened nor listed, and a linked folder named in `paths` without a slash at its end was not walked. What stood behind such a link was never inspected, and the check could pass. Links of these two kinds were not read in any release before. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.8. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.

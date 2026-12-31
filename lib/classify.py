@@ -168,6 +168,8 @@ def classify(exit_code: int, stdout: str, path: str) -> dict:
             "findings_count": count,
             "reasons": _reasons(doc),
             "detail": _describe_findings(doc),
+            # A match does not stand for the part that was never read: such a file is a finding and not inspected.
+            "partly": exit_code == EXIT_INCOMPLETE or _inspection_complete(doc) is False,
         }
 
     complete = _inspection_complete(doc)
