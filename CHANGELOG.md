@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.3.12 — unreleased
+
+**The default scanner version is now `==0.6.46`.** That release reads more disguised orders, most of them short: written upside down, backwards, in ROT13, with numbers for letters or spaced out. It only adds findings, so a check that was green can turn red: open the line it shows. Where `grade: true` is set, the grade now also opens the project files in which Grok Build's terminal program and Devin start programs. A folder that graded `A` can read lower than on 0.6.45: open the line it shows and check what it runs.
 
 **The hidden signs the scanner's reports escape are shown as escapes in a file name.** v1.3.11 did this for the 12 signs that reorder text. The log lines, the annotation messages and the job summary now do it for the same signs as the scanner's own reports: control signs (C1 ones too, and a line break inside a name), zero-width signs, line and paragraph separators, tag signs, the old format signs, private-use and unassigned code points, and a byte that is not UTF-8. A zero-width sign inside an emoji or a word of a name is shown too. The annotation's `file` keeps the name's own characters, as before. Some signs that are drawn as nothing but count as letters, marks or symbols in Unicode (variation selectors and filler letters among them) stay as they are, in the Action and in the scanner alike.
 

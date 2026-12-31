@@ -73,7 +73,7 @@ The full list is in [SECURITY.md](SECURITY.md).
 | `fail-below` | *(empty)* | One letter: A, B, C, D or F. The grade step fails when the letter is worse than this one, and, for A, B, C and D, also when the grade gives lines to read. Empty: the letter alone never fails the step. |
 | `grade-exclude` | *(empty)* | Space-separated patterns of files or folders the grade leaves out. |
 | `python-version` | `3.x` | Python used to install the `sunglasses` package. |
-| `version` | `==0.6.45` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
+| `version` | `==0.6.46` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
 
 ## What the check means
 
@@ -128,7 +128,7 @@ It has rules for set wordings of: direct and indirect prompt injection · README
 - **False positives:** security content that *quotes* attacks (e.g. a blog post containing "ignore all previous instructions") can trip the scanner. Scope `paths`, or run in `fail-on-threat: false` mode on docs-heavy repos.
 - **False negatives are reported, not hidden.** If a file cannot be inspected, the Action says so per file and fails by default, rather than counting it as clean.
 - **100% local:** scanning runs entirely inside your runner. No payloads are sent anywhere — no account, no API key, no telemetry.
-- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.45` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
+- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.46` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
 - The Action reads the scanner's JSON document rather than inferring meaning from the exit code alone, so a future change to the scanner's exit map degrades into an honest "could not classify" instead of a false accusation.
 - **Pull requests from forks:** GitHub gives a fork's pull request a read-only token, so the upload to the code-scanning tab cannot work there and the Action skips it. The scan itself still runs and a finding still fails the check; the job summary lists it.
 - **Dogfooding:** this repo's own `tests/fixtures/` contains deliberate injection samples, so a scan of this repository will flag them. Scope `paths` to exclude `tests/fixtures` when running the Action against itself.
