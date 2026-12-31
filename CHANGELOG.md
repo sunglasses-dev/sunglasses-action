@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+**The hidden signs the scanner's reports escape are shown as escapes in a file name.** v1.3.11 did this for the 12 signs that reorder text. The log lines, the annotation messages and the job summary now do it for the same signs as the scanner's own reports: control signs (C1 ones too, and a line break inside a name), zero-width signs, line and paragraph separators, tag signs, the old format signs, private-use and unassigned code points, and a byte that is not UTF-8. A zero-width sign inside an emoji or a word of a name is shown too. The annotation's `file` keeps the name's own characters, as before. Some signs that are drawn as nothing but count as letters, marks or symbols in Unicode (variation selectors and filler letters among them) stay as they are, in the Action and in the scanner alike.
+
 ## v1.3.11 — 2026-12-31
 
 **The 12 signs that reorder text are shown as escapes in a file name.** A name that holds one of Unicode's bidirectional control signs is drawn in another order and can read as another name. The log lines, the annotation messages and the job summary now write such a sign as `\u` and its number. The annotation's `file` keeps the name's own characters, so it still points at the file; where GitHub prints that path, the name can still be drawn in another order.
