@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.9 — unreleased
+## v1.3.9 — 2026-12-31
 
 **Fixed: a file that was read only in part, with a match in that part, is now also named and counted as not inspected.** This is a security fix for every release from v1.1.0 to v1.3.8: such a file was counted as inspected with findings, and no line said that the rest of it was never read. With `fail-on-threat: false` and `fail-on-incomplete` on, the check could pass. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.9. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.
 
