@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.8 — unreleased
+## v1.3.8 — 2026-12-30
 
 **Fixed: a link inside the checkout is followed, and one that cannot be followed is named.** This is a security fix for every release up to v1.3.7: a link that the scan met inside a folder it walks was neither opened nor listed, and a linked folder named in `paths` without a slash at its end was not walked. What stood behind such a link was never inspected, and the check could pass. Links of these two kinds were not read in any release before. A workflow that uses `@v1` gets the fix without a change; a workflow pinned to an exact version or commit should move to v1.3.8. The scanner version stays `==0.6.44`, and the inputs and their defaults do not change.
 
