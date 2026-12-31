@@ -25,6 +25,11 @@ if pin:
     leg = re.search(r"scanner: \['(sunglasses[^']*)',", wf)
     if not leg or leg.group(1) != "sunglasses" + pin:
         problems.append(f"acceptance.yml: pinned matrix leg {leg.group(1) if leg else None!r} is not sunglasses{pin}")
+if pin:          # a changelog entry that says the version stays must say the one action.yml has
+    top = (root / "CHANGELOG.md").read_text(encoding="utf-8").split("\n## ")[1]
+    stays = re.search(r"The scanner version stays `([^`]*)`", top)
+    if stays and stays.group(1) != pin:
+        problems.append(f"CHANGELOG.md: the newest entry says the version stays {stays.group(1)}, the default is {pin}")
 if problems:
     print("PIN GUARD FAILED"); [print(" -", p) for p in problems]; sys.exit(1)
 print(f"pin guard ok: default {pin}, README and acceptance leg agree")
