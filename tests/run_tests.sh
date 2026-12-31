@@ -39,12 +39,12 @@ echo
 
 # Behaviour marker, not the version string: the 0.5.6 wheel still self-reports
 # 0.5.5 until the release bumps it, so `--version` cannot tell the builds apart.
-if "$SUNGLASSES_BIN" scan --file "$HERE/fixtures/clean/README.md" --json 2>/dev/null \
-     | grep -q inspection_complete; then
-  BUILD="0.5.6+"
-else
-  BUILD="0.5.5"
-fi
+# Read from a variable, never a pipe: under pipefail a reader that leaves at its first match can end the writer and fail the pipe.
+probe="$("$SUNGLASSES_BIN" scan --file "$HERE/fixtures/clean/README.md" --json 2>/dev/null)"
+case "$probe" in
+  *inspection_complete*) BUILD="0.5.6+" ;;
+  *) BUILD="0.5.5" ;;
+esac
 echo "detected build family (by behaviour, not version string): $BUILD"
 echo
 
@@ -74,7 +74,7 @@ check() { # check <label> <condition-description> <0|1 result>
   fi
 }
 
-contains() { printf '%s' "$1" | grep -qF -- "$2"; }
+contains() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }       # no pipe: see the note at the scanner's build above
 
 # ---------------------------------------------------------------------- 1 ---
 echo "[1] clean repo -> exit 0, no accusation"
@@ -339,7 +339,7 @@ RC=$?
 printf '%s\n' "$OUT"
 check "the look-up has a bound on its work" "see the lines above" "$RC"
 run where "$HERE/fixtures/threat" - true true
-check "the run carries line= on its annotation" "no line= in the output" "$(printf '%s' "$OUT" | grep -q '^::error file=README.md,line=[0-9]' && echo 0 || echo 1)"
+check "the run carries line= on its annotation" "no line= in the output" "$(grep -q '^::error file=README.md,line=[0-9]' <<<"$OUT" && echo 0 || echo 1)"
 check "the summary names the line" "no line in the summary" "$(grep -qE ' - line [0-9]+' "$SUMMARY" && echo 0 || echo 1)"
 
 echo
