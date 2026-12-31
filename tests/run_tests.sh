@@ -273,6 +273,61 @@ RC=$?
 printf '%s\n' "$OUT"
 check "no write outside the checkout, and no other file sent as the report" "see the lines above" "$RC"
 
+# --------------------------------------------------------------------- 16 ---
+echo "[16] a file read only in part is named and counted as not inspected, whatever else is said of it"
+part="$(mktemp -d)"
+mkdir -p "$part/with" "$part/without" "$part/made"
+# The two files are made here: each is past the scanner's size limit, and only one holds a line a rule matches.
+cp "$HERE/fixtures/threat/README.md" "$part/with/README.md"
+awk 'BEGIN { for (i = 0; i < 60000; i++) print "filler line of text" }' >> "$part/with/README.md"
+awk 'BEGIN { for (i = 0; i < 60000; i++) print "filler line of text" }' > "$part/without/README.md"
+
+named()  { contains "$OUT" '::warning file=README.md::not inspected:' && echo 0 || echo 1; }
+matched() { contains "$OUT" 'A Sunglasses rule matched in README.md' && echo 0 || echo 1; }
+rc_is()  { [ "$RC" -eq "$1" ] && echo 0 || echo 1; }
+
+for fot in true false; do
+  for foi in true false; do
+    switches="fail-on-threat=$fot fail-on-incomplete=$foi"
+
+    run part "$part/with" - "$fot" "$foi"
+    want=0; { [ "$fot" = true ] || [ "$foi" = true ]; } && want=1
+    check "with a match, $switches: rc $want" "either switch that is on decides" "$(rc_is "$want")"
+    check "with a match, $switches: the match and the unread part are both said" "neither stands for the other" \
+      "$([ "$(matched)$(named)" = 00 ] && echo 0 || echo 1)"
+    check "with a match, $switches: counted as a finding and as not inspected" "the count line must stay true" \
+      "$(contains "$OUT" 'Sunglasses: 0 inspected, 1 with findings, 1 not inspected, 0 failed.' \
+         && grep -q 'Files NOT inspected (1)' "$SUMMARY" && echo 0 || echo 1)"
+    check "with a match, $switches: the report keeps its row" "the match is still reported" \
+      "$(grep -q 'ruleId' "$part/with/sunglasses.sarif" && echo 0 || echo 1)"
+
+    run part "$part/without" - "$fot" "$foi"
+    want=0; [ "$foi" = true ] && want=1
+    check "without a match, $switches: rc $want" "only fail-on-incomplete decides" "$(rc_is "$want")"
+    check "without a match, $switches: named, and no finding" "nothing fired in the part that was read" \
+      "$([ "$(matched)$(named)" = 10 ] && echo 0 || echo 1)"
+  done
+done
+
+# A made scanner answer: a match, and the scanner's own warning that it could not read all of the file.
+cat > "$part/made/scanner" <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *--version*) echo "made scanner 0" ;;
+  *sarif*) echo '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Sunglasses","rules":[]}},"results":[]}]}' ;;
+  *) echo '{"findings_count":1,"threat_found":true,"extraction_complete":false,"extraction_warnings":["a made warning: one part was not read"],"findings":[]}'; exit 1 ;;
+esac
+FAKE
+chmod +x "$part/made/scanner"
+printf 'a page\n' > "$part/made/README.md"
+real="$SUNGLASSES_BIN"
+export SUNGLASSES_BIN="$part/made/scanner"
+run part "$part/made" - false true
+export SUNGLASSES_BIN="$real"
+check "a match and an extraction warning: fails, with the scanner's reason" "the warning is not lost behind the match" \
+  "$([ "$RC" -eq 1 ] && contains "$OUT" 'not inspected: a made warning: one part was not read' && echo 0 || echo 1)"
+rm -rf "$part"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]
