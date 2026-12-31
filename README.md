@@ -31,6 +31,8 @@ jobs:
 
 That's it. On every PR, Sunglasses scans the sensible default set of agent-readable files and shows each file that matches one of its rules. A match is a line to read, not a verdict on your project, and honest projects have matches too. Every file with a match and every file that was not read is still listed. Start by reading, then turn both on when your list is quiet: without these two lines, which is the Action's default, a match or a file that could not be read **fails the check**.
 
+**With the default settings, expect a red check on the first run.** We ran the Action (v1.3.9, scanner 0.6.44, default settings, December 31, 2026) on 60 complete public projects, picked by a hash of the project name among the complete projects in our test set where the Action opens 1 to 300 files. The check was red on 54 of the 60: a rule matched in 52, and in 18 a file could not be inspected. That is why the example above sets both lines: with only fail-on-threat false, 18 of the 60 would still have been red, because a file could not be inspected.
+
 [![Sunglasses scanned](https://img.shields.io/badge/Sunglasses-scanned-00E08A?style=flat-square&labelColor=0B0B0A)](https://sunglasses.dev)
 
 ## What it scans (defaults)
