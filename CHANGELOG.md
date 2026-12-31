@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.12 — unreleased
+## v1.3.12 — 2026-12-31
 
 **The default scanner version is now `==0.6.46`.** That release reads more disguised orders, most of them short: written upside down, backwards, in ROT13, with numbers for letters or spaced out. It only adds findings, so a check that was green can turn red: open the line it shows. Where `grade: true` is set, the grade now also opens the project files in which Grok Build's terminal program and Devin start programs. A folder that graded `A` can read lower than on 0.6.45: open the line it shows and check what it runs.
 
