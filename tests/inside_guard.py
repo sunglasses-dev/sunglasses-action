@@ -167,6 +167,26 @@ for number, (label, links, paths, line) in enumerate(NAMED):
     code, out, opened, repo, _ = run("n%d" % number, links, paths)
     check("%s: named as not inspected, and the step fails" % label, code == 1 and line in out and not outside(opened, repo) and "nothing to scan" not in out.lower(), (code, out[-500:]))
 
+# a link that could not have put a file in scope is left out: no row, nothing against the run, one number
+LEFT_OUT = [
+    ("program links of a build", {".venv/bin/python": "/bin/sh", ".venv/bin/python3": "python", "node_modules/.bin/tool": "../tool/cli.js"}, ("notes.md", "node_modules/tool/cli.js"), 2),
+    ("a link with a name of no interest that leads nowhere", {"bin/run": "gone"}, ("notes.md",), 1),
+]
+for number, (label, links, files, count) in enumerate(LEFT_OUT):
+    code, out, opened, repo, base = run("l%d" % number, links, None, files)
+    with open(os.path.join(base, "summary.md")) as handle:
+        summary = handle.read()
+    check("%s: no row, the run is not red, the summary has the number" % label,
+          code == 0 and "could not scan" not in out and "left out: %d" % count in summary and not outside(opened, repo), (code, out[-300:], summary[-300:]))
+
+for number, (label, links, paths, line) in enumerate((
+        ("a link to an outside file whose name is in scope", {"bin/tool": "../../far/far.md"}, None, "'bin/tool': " + SAID),
+        ("a link to an outside folder under any name", {"cache": "../far"}, None, "'cache': " + SAID),
+        ("a program link in a folder that paths names", {"tools/python": "/bin/sh"}, "tools notes.md", "'tools/python': " + SAID),
+        ("a program link that paths names", {"python": "/bin/sh"}, "python notes.md", "'python': " + SAID))):
+    code, out, opened, repo, _ = run("m%d" % number, links, paths)
+    check("%s: named as not inspected, and the step fails" % label, code == 1 and line in out and not outside(opened, repo), (code, out[-500:]))
+
 code, out, opened, repo, _ = run("dotgit", {}, None, ("notes.md", ".git/x.md"))
 check("the walk leaves git's own folder alone", read(repo, opened) == ["notes.md"], read(repo, opened))
 

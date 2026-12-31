@@ -7,7 +7,8 @@ A file name is a stranger's text on a fork's pull request. The list is made here
 word of a shell or an argument of a tool while it is made. The entry only reads the list and makes its calls.
 A link is followed only when it resolves to a file or a folder inside the checkout (lib/inside.py decides).
 The list then holds the resolved name, so a file reached under several names is read once, and it is in scope
-when any one of its names is. A link that is not followed is named as not inspected.
+when any one of its names is. A link that leads outside the checkout or nowhere is named as not inspected when
+it could have put a file in scope (could_matter); the others are only counted.
 Standard library only.
 """
 import glob
@@ -52,6 +53,7 @@ class Listing:
         self.missing, self.unmatched, self.unlisted = [], [], []
         self.followed = {}          # link name -> (resolved name, is a folder)
         self.walked = set()         # (resolved folder, under one of FOLDERS): cuts loops
+        self.left_out = set()       # links not followed that could not have put a file in scope
         self.waiting = []           # (link name, resolved folder, name it is walked under)
 
     def resolved(self, path):
@@ -63,10 +65,25 @@ class Listing:
     def refuse(self, name, why):
         self.refused.setdefault(bare(name), why)
 
+    def could_matter(self, path, name, wanted):
+        """Whether a link that is not followed could have put a file in scope: by its own name, or, when it
+        leads somewhere, because that is a folder or has a name that is in scope."""
+        if wanted(name) or wanted(bare(path)):
+            return True
+        if not os.path.exists(path):
+            return False
+        return os.path.isdir(path) or agent_file(os.path.basename(os.path.realpath(path)))
+
+    def not_followed(self, path, name, wanted, why):
+        if self.could_matter(path, name, wanted):
+            self.refuse(path, why)
+        else:
+            self.left_out.add(bare(path))
+
     def link(self, path, name, wanted):
-        """A link met at `path`, known under `name`: listed, queued as a folder, or refused."""
+        """A link met at `path`, known under `name`: listed, queued as a folder, refused, or counted."""
         if not inside.reads_inside(path, self.root):
-            self.refuse(path, inside.WHY)
+            self.not_followed(path, name, wanted, inside.WHY)
         elif os.path.isdir(path):
             self.waiting.append((bare(path), self.resolved(path), name))
         elif os.path.isfile(path):
@@ -74,7 +91,7 @@ class Listing:
                 self.found.add(self.resolved(path))
                 self.followed[bare(path)] = (self.resolved(path), False)
         else:
-            self.refuse(path, NOT_A_FILE if os.path.exists(path) else NOWHERE)
+            self.not_followed(path, name, wanted, NOT_A_FILE if os.path.exists(path) else NOWHERE)
 
     def walk(self, top, name, wanted):
         """Every regular file under the folder `top`, whose files are known as `name`/...; links met are sorted out."""
@@ -182,6 +199,9 @@ def main(argv):
             command = "::warning::Sunglasses could not scan '%s': %s. It was NOT inspected.\n" % (names.data(word), said)
             sys.stdout.buffer.write(command.encode("utf-8", "surrogateescape"))
     with open(argv[2], "ab") as handle:
+        if listing.left_out:
+            handle.write(("links that lead outside the checkout or nowhere and could not have put a file in scope, "
+                          "left out: %d\n" % len(listing.left_out)).encode("utf-8"))
         for word in listing.unmatched:
             handle.write(("no files matched <code>%s</code>\n" % names.markdown(word)).encode("utf-8", "replace"))
         for link, (real, folder) in sorted(listing.followed.items()):

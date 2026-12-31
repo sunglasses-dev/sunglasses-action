@@ -37,6 +37,8 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 
 `README*`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, every `*.md`, and `docs/`, `prompts/`, `.cursor/`, `.windsurf/`, `.claude/`, plus `mcp.json` / `*.mcp.json`. Override with the `paths` input.
 
+A link that stays inside the checkout is followed, and each real file is read once. A link that leads outside, under `.git` or nowhere is never opened; it is named as not inspected when it could have put a file in scope. A build can leave links to outside folders in the workspace: such a folder is named and counted, so run the scan on a fresh checkout or before the build.
+
 ## Inputs
 
 | Input | Default | Description |
