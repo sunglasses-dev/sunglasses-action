@@ -37,7 +37,7 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 
 `README*`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, every `*.md`, and `docs/`, `prompts/`, `.cursor/`, `.windsurf/`, `.claude/`, plus `mcp.json` / `*.mcp.json`. Override with the `paths` input.
 
-A link that stays inside the checkout is followed. A linked file is read under the link's own name; when the same file is already on the list under a name with the same ending, it is read once. A link that leads outside, under `.git` or nowhere is never opened; it is named as not inspected when it could have put a file in scope.
+A link that stays inside the checkout is followed. A linked file is read under the link's own name, so a file can be read twice: as itself and under the link. A linked folder that `paths` names is walked under the name you gave. A link that leads outside, under `.git` or nowhere is never opened; it is named as not inspected when it could have put a file in scope.
 
 ## What the Action promises on a checkout it does not trust
 
@@ -51,7 +51,7 @@ On a pull request from a fork, every file, name and link in the checkout was cho
 What stays a limit:
 
 - "The checkout" is the folder the job runs in. With two checkouts side by side in it, a link from one into the other counts as inside.
-- The scanner tells a file's kind by the ending of its name, so a link is read as a file of its own name would be.
+- The scanner goes by a file's name and the folders in it. A linked folder met inside a walked folder is read under the real folder's names, not under the link's.
 - A build that ran before the scan can leave links to folders outside the checkout. Such a folder is named and counted, so run the scan on a fresh checkout or before the build.
 - The Action sets no time limit of its own. Set `timeout-minutes` on the job.
 - A run with no match is not a statement that the files are safe.

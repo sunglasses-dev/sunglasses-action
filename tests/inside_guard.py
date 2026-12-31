@@ -134,7 +134,7 @@ code, out, opened, repo, _ = run("broken", {"CLAUDE.md": "gone.md"}, None)
 check("a broken link with its target inside is named as not inspected", code == 1 and SAID not in out and "'CLAUDE.md': a link that leads nowhere" in out, (code, out[-400:]))
 
 
-# links that stay inside are followed: in scope when any name is, a file link read under its own name unless the file is listed with that ending
+# links that stay inside are followed: in scope when any name is, a file link always read under its own name
 def read(repo, opened):
     return sorted(os.path.relpath(p, repo) for p in opened)
 
@@ -143,15 +143,18 @@ FOLLOWED = [
     ("a root name over a file of another kind", {"CLAUDE.md": "notes/real.txt"}, None, ("notes/real.txt",), ["CLAUDE.md"]),
     ("a link in docs over a file elsewhere", {"docs/x.md": "../data/t.txt"}, None, ("data/t.txt",), ["docs/x.md"]),
     ("a folder link that puts its files in scope", {".claude": "config"}, None, ("config/a.txt",), ["config/a.txt"]),
-    ("one file under three names", {"AGENTS.md": "docs/real.md", "CLAUDE.md": "docs/real.md"}, None, ("docs/real.md",), ["docs/real.md"]),
+    ("one file under three names", {"AGENTS.md": "docs/real.md", "CLAUDE.md": "docs/real.md"}, None, ("docs/real.md",), ["AGENTS.md", "CLAUDE.md", "docs/real.md"]),
     ("a folder link that loops", {"docs/loop": ".."}, None, ("docs/a.md", "b.txt"), ["b.txt", "docs/a.md"]),
-    ("a folder link named by paths", {"agent": "store"}, "agent", ("store/a.md", "store/sub/b.txt"), ["store/a.md", "store/sub/b.txt"]),
-    ("a folder link a pattern matches", {"agent": "store"}, "age*/", ("store/a.md",), ["store/a.md"]),
+    ("a folder link named by paths", {"agent": "store"}, "agent", ("store/a.md", "store/sub/b.txt"), ["agent/a.md", "agent/sub/b.txt"]),
+    ("a folder link a pattern matches", {"agent": "store"}, "age*/", ("store/a.md",), ["agent/a.md"]),
     ("a file link named by paths", {"x.md": "data/t.txt"}, "x.md", ("data/t.txt",), ["x.md"]),
     ("a root name over text named as a picture", {"README.md": "assets/x.png"}, None, ("assets/x.png",), ["README.md"]),
-    ("two root names over one file of another kind", {"AGENTS.md": "n/r.txt", "CLAUDE.md": "n/r.txt"}, None, ("n/r.txt",), ["AGENTS.md"]),
+    ("two root names over one file of another kind", {"AGENTS.md": "n/r.txt", "CLAUDE.md": "n/r.txt"}, None, ("n/r.txt",), ["AGENTS.md", "CLAUDE.md"]),
     ("a named folder that holds only a link", {"s/a.md": "../data/t.txt"}, "s", ("data/t.txt",), ["s/a.md"]),
-]
+] + [("a linked folder that paths names as %s" % word, {".claude/skills": "../shared"}, word, ("shared/s/SKILL.md", "shared/s/x.md"),
+      [".claude/skills/s/SKILL.md", ".claude/skills/s/x.md"] + more)
+     for word, more in ((".claude/skills/", []), (".claude/*/", []), ("shared .claude/skills/", ["shared/s/SKILL.md", "shared/s/x.md"]),
+                        (".claude/skills/ shared", ["shared/s/SKILL.md", "shared/s/x.md"]))]
 for number, (label, links, paths, files, want) in enumerate(FOLLOWED):
     code, out, opened, repo, _ = run("f%d" % number, links, paths, files)
     check("%s: the names the scanner is given" % label, code == 0 and read(repo, opened) == want and " is a link, inspected as " in out, (code, read(repo, opened), out[-400:]))
@@ -207,8 +210,8 @@ os.makedirs(os.path.join(work, "hollow", "repo", "empty"))
 code, out, opened, repo, base = run("hollow", {"l": "empty"}, "l")
 with open(os.path.join(base, "summary.md")) as handle:
     summary = handle.read()
-check("a named link to an empty folder: as the empty folder, and said", code == 0 and "l/ is a link to a folder with no file in it" in out
-      and "is a link to a folder with no file in it" in summary and "Nothing was inspected" in summary, (code, out[-300:], summary[-300:]))
+check("a named link to an empty folder: as the empty folder, and said", code == 0 and "l/ is a link to a folder with no file of its own in it" in out
+      and "is a link to a folder with no file of its own in it" in summary and "Nothing was inspected" in summary, (code, out[-300:], summary[-300:]))
 
 # what is neither a file, a folder nor a link is named when its name is in scope, and never opened
 for number, (paths, rel) in enumerate(((None, "docs/pipe.md"), (None, "README.md"), ("pipe.md notes.md", "pipe.md"), ("docs", "docs/p"))):
@@ -220,7 +223,8 @@ for number, (paths, rel) in enumerate(((None, "docs/pipe.md"), (None, "README.md
           code == 1 and "'%s': not a file or a folder" % rel in out and rel not in read(repo, opened), (code, read(repo, opened), out[-300:]))
 
 # a link that is named is not in the count of those left out as well
-code, out, opened, repo, base = run("counted", {"README": "../far/far.md"}, None, ("docs/a.md",))
+put(os.path.join(work, "counted", "far", "far.txt"))          # a target whose name is not in scope: only the link's own name is
+code, out, opened, repo, base = run("counted", {"README": "../far/far.txt"}, None, ("docs/a.md",))
 with open(os.path.join(base, "summary.md")) as handle:
     summary = handle.read()
 check("a named link is not counted as left out too", code == 1 and "'README': " + SAID in out and "left out:" not in summary, (code, summary[-300:]))

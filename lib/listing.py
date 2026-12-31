@@ -8,10 +8,10 @@ and one empty field. The shell expands, so that a pattern means here what it has
 A file name is a stranger's text on a fork's pull request. The list is made here, so that no name is ever a
 word of a command or an argument of a tool while it is made. The entry only reads the list and makes its calls.
 A link is followed only when it resolves to a file or a folder inside the checkout (lib/inside.py decides).
-A file is in scope when any one of its names is. The scanner tells a file's kind by the ending of the name it
-is given, so a file link is listed under its own name, and left off only when the same file is already listed
-under a name with the same ending: that file is then read once. A link that leads outside the checkout or nowhere is named as not inspected when
-it could have put a file in scope (could_matter); the others are only counted.
+A file is in scope when any one of its names is. The scanner goes by the name it is given, by its ending and by
+the folders in it, so a file link is always listed under its own name, beside what it leads to, and a folder
+that `paths` names is walked under that name, through a link too. A link that leads outside the checkout or
+nowhere is named as not inspected when it could have put a file in scope (could_matter); the others are only counted.
 Standard library only.
 """
 import os
@@ -117,7 +117,9 @@ class Listing:
                             else:
                                 self.refuse(entry.path, SPECIAL)
             except OSError:
-                self.unlisted.append(folder)          # said, not passed over: what is in it was not looked at
+                said = bare(folder).rstrip("/") or "."
+                if said not in self.unlisted:          # said, not passed over: what is in it was not looked at
+                    self.unlisted.append(said)
 
     def behind(self, top):
         """Whether the walk of the folder `top` gave anything to inspect."""
@@ -125,15 +127,8 @@ class Listing:
         return any(top == "." or n.startswith(top + "/") for n in list(self.found) + files)
 
     def settle(self):
-        """Puts the file links on the list, once every name that is there as itself is known."""
-        def kind(name):
-            return (os.path.normcase(os.path.realpath(name)), os.path.splitext(name)[1].lower())
-
-        read = {kind(name) for name in self.found}
-        for link, (_real, folder) in sorted(self.followed.items()):
-            if not folder and kind(link) not in read:
-                read.add(kind(link))
-                self.found.add(link)
+        """Puts every file link in scope on the list under its own name. A file can be read twice, as released."""
+        self.found.update(link for link, (_real, folder) in self.followed.items() if not folder)
 
     def follow(self, wanted):
         """The folders behind the links, after the folders that are there as themselves."""
@@ -182,14 +177,18 @@ class Listing:
             return
         linked = self.is_linked(hit)
         if os.path.isdir(hit):
-            top = self.resolved(hit) if linked else hit
-            self.walk(top, bare(hit), wanted)
+            # Walked under the name `paths` gives it, through a link too, as the released version walked it: the
+            # scanner can go by the folders in a name. Another word's walk of the same folder does not stand for this one.
+            before, self.walked = self.walked, set()
+            self.walk(hit, bare(hit), wanted)
+            self.walked |= before
             self.follow(wanted)
             if linked:
+                top = bare(hit).rstrip("/")
                 if self.behind(top):
-                    self.followed[bare(hit).rstrip("/")] = (top, True)
-                else:          # as a folder with no file in it named by its own path: nothing against the run
-                    self.hollow.append(bare(hit).rstrip("/"))
+                    self.followed[top] = (self.resolved(hit), True)
+                elif top not in self.unlisted:          # as an empty folder named by its own path: nothing against the run
+                    self.hollow.append(top)
         elif os.path.isfile(hit):
             if linked:
                 self.followed[bare(hit)] = (self.resolved(hit), False)
@@ -236,8 +235,8 @@ def main(argv):
             handle.write(("links that lead outside the checkout or nowhere and could not have put a file in scope, "
                           "left out: %d\n" % len(left_out)).encode("utf-8"))
         for link in listing.hollow:
-            handle.write(("<code>%s/</code> is a link to a folder with no file in it\n" % names.markdown(link)).encode("utf-8", "replace"))
-            sys.stdout.buffer.write(("Sunglasses: %s/ is a link to a folder with no file in it\n" % names.text(link)).encode("utf-8", "replace"))
+            handle.write(("<code>%s/</code> is a link to a folder with no file of its own in it\n" % names.markdown(link)).encode("utf-8", "replace"))
+            sys.stdout.buffer.write(("Sunglasses: %s/ is a link to a folder with no file of its own in it\n" % names.text(link)).encode("utf-8", "replace"))
         for word in listing.unmatched:
             sys.stdout.buffer.write(("Sunglasses: no files matched %s\n" % names.text(word)).encode("utf-8", "replace"))
             handle.write(("no files matched <code>%s</code>\n" % names.markdown(word)).encode("utf-8", "replace"))
