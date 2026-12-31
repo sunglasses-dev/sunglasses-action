@@ -61,6 +61,23 @@ check("a percent that reads like an escape stays itself", unescape(names.prop("a
 check("log form: no '##[' is left", "##[" not in names.text("x##[add-mask]y ####[[z.md"), names.text("x##[add-mask]y ####[[z.md"))
 check("summary form: no tag, link or code span", not re.search(r"[<>`\[\]]", names.markdown("<b>`x`[y](z).md")), names.markdown("<b>`x`[y](z).md"))
 
+# the signs that change the order in which a line is drawn: every one of Unicode's bidirectional controls
+REORDER = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+
+
+def holds_one(value):
+    return [sign for sign in REORDER if sign in value]
+
+
+for sign in REORDER:
+    name, escape = "a%sb.md" % sign, "\\u%04x" % ord(sign)
+    check("log form: U+%04X is shown as an escape" % ord(sign), names.text(name) == "a%sb.md" % escape, names.text(name))
+    check("summary form: U+%04X is shown as an escape" % ord(sign),
+          names.markdown(name) == "a&#92;%sb.md" % escape[1:], names.markdown(name))
+    check("command forms: U+%04X stays the name's own" % ord(sign),
+          unescape(names.data(name), DATA) == name and unescape(names.prop(name), PROPERTY) == name)
+check("other signs of other scripts stay as they are", names.text("\u05d0\u0627\u200c\u200d.md") == "\u05d0\u0627\u200c\u200d.md")
+
 # the whole entry, on a made repository
 bad = open(os.path.join(HERE, "fixtures", "threat", "README.md"), "rb").read()
 fine = open(os.path.join(HERE, "fixtures", "clean", "README.md"), "rb").read()
@@ -76,6 +93,8 @@ FILES = {
     "-a.md": bad,                           # a name is handed to the scanner as a name, never as an option
     "--help.md": fine,
     "-d/g.md": bad,
+    "turned\u202edm.\u2066.md": bad,        # drawn as it stands, the name reads as another one
+    "also\u200fturned.md": fine,
 }
 work = tempfile.mkdtemp()
 repo, summary = os.path.join(work, "repo"), os.path.join(work, "summary.md")
@@ -99,6 +118,8 @@ check("each message holds the whole name", all(c[1].get("file", "\0") in c[2] fo
 check("no line holds '##['", not [line for line in plain if "##[" in line], plain)
 page = open(summary, encoding="utf-8").read()
 check("the summary holds no tag from a name", "<img" not in page, page)
+check("no log line holds a reordering sign", not [line for line in plain if holds_one(line)], [repr(l) for l in plain if holds_one(l)])
+check("the summary holds no reordering sign", not holds_one(page), holds_one(page))
 check("the summary lists every file with a finding", page.count("a rule matched, a line to read</summary>") == len(threats), page)
 
 # the same names through a list of patterns: what a pattern finds is one name each
