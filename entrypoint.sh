@@ -49,9 +49,26 @@ report="sunglasses.sarif"
 
 # ---------------------------------------------------------------- discovery --
 # What `paths` names, or the default set. A directory is walked, and a path that is not there is REPORTED
-# rather than dropped. The list is made in lib/listing.py, so that no file name is ever a word of this shell
-# or an argument of a tool while it is made. NUL-separated.
-"$PY_BIN" -I "$HERE/lib/listing.py" "$list" "$work/incomplete" "$work/notes" < /dev/null || {
+# rather than dropped. The list is made in lib/listing.py, so that no file name is ever run as a word of a
+# command or handed to a tool while it is made. NUL-separated.
+# bash expands the patterns of `paths` as it always has (classes such as [[:upper:]], ranges, a backslash):
+# each word, what it expands to, then an empty field. Nothing a pattern finds is split again or run.
+words="$work/words"
+: > "$words"
+if [ -n "${INPUT_PATHS:-}" ]; then
+  set -f
+  for g in $INPUT_PATHS; do
+    set +f
+    printf '%s\0' "$g" >> "$words"
+    oifs="$IFS"; IFS=''
+    for f in $g; do printf '%s\0' "$f" >> "$words"; done
+    IFS="$oifs"
+    printf '\0' >> "$words"
+  done
+  set +f
+fi
+
+"$PY_BIN" -I "$HERE/lib/listing.py" "$list" "$work/incomplete" "$work/notes" "$words" < /dev/null || {
   echo "::error::Sunglasses could not make the list of files. Nothing was inspected."
   exit 2
 }
@@ -69,9 +86,16 @@ printf '## 😎 Sunglasses — agent file scan\n\n' >> "$summary"
 count="$(tr -cd '\000' < "$list" | wc -c | tr -d ' ')"
 skipped_pre="$(wc -l < "$work/incomplete" | tr -d ' ')"
 
+add_notes() {
+  if [ -s "$work/notes" ]; then
+    { printf '\n'; while IFS= read -r n; do printf -- '_%s_\n' "$n"; done < "$work/notes"; } >> "$summary"
+  fi
+}
+
 if [ "$count" -eq 0 ] && [ "$skipped_pre" -eq 0 ]; then
   echo "Sunglasses: no agent-readable files matched. Nothing to scan."
   printf '_No agent-readable files matched the configured paths. **Nothing was inspected** — this is not a clean result._\n' >> "$summary"
+  add_notes
   exit 0
 fi
 
@@ -181,9 +205,7 @@ if [ -s "$work/errors" ]; then
     printf '\n</details>\n'
   } >> "$summary"
 fi
-if [ -s "$work/notes" ]; then
-  { printf '\n'; while IFS= read -r n; do printf -- '_%s_\n' "$n"; done < "$work/notes"; } >> "$summary"
-fi
+add_notes
 
 echo ""
 echo "Sunglasses: $inspected inspected, $threats with findings, $incomplete not inspected, $errors failed."
