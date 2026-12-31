@@ -74,8 +74,8 @@ for sign in REORDER:
     check("log form: U+%04X is shown as an escape" % ord(sign), names.text(name) == "a%sb.md" % escape, names.text(name))
     check("summary form: U+%04X is shown as an escape" % ord(sign),
           names.markdown(name) == "a&#92;%sb.md" % escape[1:], names.markdown(name))
-    check("command forms: U+%04X stays the name's own" % ord(sign),
-          unescape(names.data(name), DATA) == name and unescape(names.prop(name), PROPERTY) == name)
+    check("message form: U+%04X is shown as an escape" % ord(sign), names.data(name) == "a%sb.md" % escape, names.data(name))
+    check("property form: U+%04X stays the name's own" % ord(sign), unescape(names.prop(name), PROPERTY) == name)
 check("other signs of other scripts stay as they are", names.text("\u05d0\u0627\u200c\u200d.md") == "\u05d0\u0627\u200c\u200d.md")
 
 # the whole entry, on a made repository
@@ -114,7 +114,9 @@ check("the job fails", run.returncode == 1, run.returncode)
 check("every file is inspected", "%d inspected, %d with findings, 0 not inspected, 0 failed" % (len(FILES), len(threats)) in log, plain[-6:])
 check("only the entry's own commands are read", [c[0] for c in commands] == ["error"] * len(threats), commands)
 check("each annotation points at the file it speaks of", sorted(c[1].get("file", "") for c in commands) == threats, commands)
-check("each message holds the whole name", all(c[1].get("file", "\0") in c[2] for c in commands), commands)
+written = lambda name: "".join("\\u%04x" % ord(sign) if sign in REORDER else sign for sign in name)
+check("each message holds the whole name", all(written(c[1].get("file", "\0")) in c[2] for c in commands), commands)
+check("no message holds a reordering sign", not [c for c in commands if holds_one(c[2])], [ascii(c[2]) for c in commands if holds_one(c[2])])
 check("no line holds '##['", not [line for line in plain if "##[" in line], plain)
 page = open(summary, encoding="utf-8").read()
 check("the summary holds no tag from a name", "<img" not in page, page)
