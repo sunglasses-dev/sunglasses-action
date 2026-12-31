@@ -4,7 +4,7 @@ Scan your repository's **agent-readable files** — READMEs, docs, prompts, MCP 
 
 Powered by [Sunglasses](https://sunglasses.dev), the open-source, 100% local trust boundary for AI agents.
 
-> Your agent trusts what it reads. A poisoned README or MCP description can quietly hand it instructions you never wrote. This Action fails the check when a file matches one of its rules.
+> Your agent trusts what it reads. A poisoned README or MCP description can quietly hand it instructions you never wrote. This Action shows every file that matches one of its rules, and can fail the check on it.
 
 ## Quick start
 
@@ -24,9 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: sunglasses-dev/sunglasses-action@v1
+        with:
+          fail-on-threat: false       # start by reading;
+          fail-on-incomplete: false   # take both lines out when your list is quiet
 ```
 
-That's it. On every PR, Sunglasses scans the sensible default set of agent-readable files and **fails the check** if a file matches one of its rules — or if it could not actually read a file it was asked to scan.
+That's it. On every PR, Sunglasses scans the sensible default set of agent-readable files and shows each file that matches one of its rules. A match is a line to read, not a verdict on your project, and honest projects have matches too. Every file with a match and every file that was not read is still listed. Start by reading, then turn both on when your list is quiet: without these two lines, which is the Action's default, a match or a file that could not be read **fails the check**.
 
 [![Sunglasses scanned](https://img.shields.io/badge/Sunglasses-scanned-00E08A?style=flat-square&labelColor=0B0B0A)](https://sunglasses.dev)
 
@@ -47,7 +50,7 @@ That's it. On every PR, Sunglasses scans the sensible default set of agent-reada
 | `fail-below` | *(empty)* | One letter: A, B, C, D or F. The grade step fails when the letter is worse than this one, and, for A, B, C and D, also when the grade gives lines to read. Empty: the letter alone never fails the step. |
 | `grade-exclude` | *(empty)* | Space-separated patterns of files or folders the grade leaves out. |
 | `python-version` | `3.x` | Python used to install the `sunglasses` package. |
-| `version` | `==0.6.43` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
+| `version` | `==0.6.44` | The `sunglasses` version the Action installs. The default names one release, and a new release reaches your workflow when the Action is updated to name it. Set `version: ''` to install the newest published release instead, or give another spec such as `==0.6.30`. |
 
 ## What the check means
 
@@ -100,7 +103,7 @@ It has rules for set wordings of: direct and indirect prompt injection · README
 - **False positives:** security content that *quotes* attacks (e.g. a blog post containing "ignore all previous instructions") can trip the scanner. Scope `paths`, or run in `fail-on-threat: false` mode on docs-heavy repos.
 - **False negatives are reported, not hidden.** If a file cannot be inspected, the Action says so per file and fails by default, rather than counting it as clean.
 - **100% local:** scanning runs entirely inside your runner. No payloads are sent anywhere — no account, no API key, no telemetry.
-- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.43` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
+- The Action installs the published [`sunglasses`](https://pypi.org/project/sunglasses/) package from PyPI. By default it installs the one release named in `version` (`==0.6.44` today). Set `version: ''` to install the **newest** release at run time instead, and then package changes reach your workflow the hour they land.
 - The Action reads the scanner's JSON document rather than inferring meaning from the exit code alone, so a future change to the scanner's exit map degrades into an honest "could not classify" instead of a false accusation.
 - **Pull requests from forks:** GitHub gives a fork's pull request a read-only token, so the upload to the code-scanning tab cannot work there and the Action skips it. The scan itself still runs and a finding still fails the check; the job summary lists it.
 - **Dogfooding:** this repo's own `tests/fixtures/` contains deliberate injection samples, so a scan of this repository will flag them. Scope `paths` to exclude `tests/fixtures` when running the Action against itself.
