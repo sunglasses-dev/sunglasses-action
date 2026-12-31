@@ -31,6 +31,7 @@ Version compatibility (measured 2026-09-06 against both builds, see tests/)
 
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import re
@@ -166,14 +167,15 @@ def classify(exit_code: int, stdout: str, path: str) -> dict:
     # and the user needs to see it. The reasons list still carries the
     # incompleteness so the summary can say both.
     if _threat_found(doc):
+        shown, more = _matches(doc, path)  # one look-up for the file, for the summary and the annotations
         return {
             "kind": THREAT,
             "path": path,
             "exit_code": exit_code,
             "findings_count": count,
             "reasons": _reasons(doc),
-            "detail": _describe_findings(doc, path),
-            "annotations": _annotations(doc, path),
+            "detail": _describe_findings(shown, more),
+            "annotations": _annotations(shown, path),
             # A match does not stand for the part that was never read: such a file is a finding and not inspected.
             "partly": exit_code == EXIT_INCOMPLETE or _inspection_complete(doc) is False,
         }
@@ -213,40 +215,68 @@ def classify(exit_code: int, stdout: str, path: str) -> dict:
 # A file's matches that are written out. The rest are counted, never dropped without a word.
 MOST_SHOWN = 20
 NO_LINE = "line not given by the scanner"
-_LONGEST_LOOKED_UP = 2000
+# The bounds of the look-up. A file and its matches can come from a stranger's pull request, so the work for one
+# file is bounded: one pass, over the part the scan read, for the matches that are named.
+_SCANNED_AT_MOST = 1024 * 1024  # the scanner reads the first 1 MiB of a file
+# The scanner hands back at most 50 signs for a pattern, and a keyword with 30 signs around it (the longest keyword
+# has 70). A search can cost the file's size times the length sought, so a longer text is not looked for.
+_LONGEST_LOOKED_UP = 200
 
 
-def _read(path):
-    """The file's text with one kind of line break, or "" when it cannot be read as a file."""
+def _read(path, limit):
+    """The first `limit` signs of the file with one kind of line break, or "" when it cannot be read as a file."""
     try:
         if not os.path.isfile(path):
             return ""
         with open(path, "rb") as handle:
-            text = handle.read().decode("utf-8", "replace")
+            text = handle.read(4 * limit).decode("utf-8", "replace")[:limit]  # a sign is at most 4 bytes
     except OSError:
         return ""
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _where(text, matched):
+def _fold(text):
+    """(folded, starts, numbers): the text in small letters with every run of blanks and line breaks as one space,
+    and for each line that holds a word, where it starts in that and which line of the file it is."""
+    parts, starts, numbers, at = [], [], [], 0
+    for number, line in enumerate(text.split("\n"), 1):
+        words = " ".join(line.lower().split())
+        if words:
+            parts.append(words)
+            starts.append(at)
+            numbers.append(number)
+            at += len(words) + 1
+    return " ".join(parts), starts, numbers
+
+
+def _where(folded, matched):
     """(line, places) of what a rule matched, with case and spacing folded, else (None, 0).
 
     Folded from the start: the scanner hands the matched text back in small letters, so a search as written
-    would pass over the words in capitals and name a later quote of them alone. The scanner gives the matched text and no line. A match it read through a disguise is not in the file as
-    written, and then no line is made up."""
-    if not isinstance(matched, str) or not matched.strip() or len(matched) > _LONGEST_LOOKED_UP:
+    would pass over the words in capitals and name a later quote of them alone. The scanner gives the matched
+    text and no line. A match it read through a disguise is not in the file as written, and then no line is made up."""
+    text, starts, numbers = folded
+    if not isinstance(matched, str) or len(matched) > _LONGEST_LOOKED_UP:
         return None, 0
-    matched = matched.replace("\r\n", "\n").replace("\r", "\n")
-    spots = [m.start() for m in re.finditer(r"\s+".join(map(re.escape, matched.split())), text, re.IGNORECASE)]
-    if not spots:
+    sought = " ".join(matched.lower().split())
+    first = text.find(sought) if sought else -1
+    if first < 0:
         return None, 0
-    return text.count("\n", 0, spots[0]) + 1, len(spots)
+    return numbers[bisect.bisect_right(starts, first) - 1], text.count(sought, first)
+
+
+def _scanned(doc):
+    """How far into the file the scan read: its own count where it says it stopped early, else its limit."""
+    count = doc.get("bytes_scanned")
+    if doc.get("truncated") and type(count) is int and 0 < count < _SCANNED_AT_MOST:
+        return count
+    return _SCANNED_AT_MOST
 
 
 def _matches(doc, path):
-    """[(label, line, places)] for every match. The label holds the rule's words only, never what it matched."""
-    text = _read(path)
-    out = []
+    """(shown, more): [(label, line, places)] for the matches that are named, and how many are left out. The label
+    holds the rule's words only, never what it matched."""
+    named = []
     for finding in doc.get("findings") or []:
         if not isinstance(finding, dict):
             continue
@@ -255,8 +285,9 @@ def _matches(doc, path):
         name = finding.get("name") or finding.get("title") or finding.get("category") or ""
         bits = [b for b in ("[%s]" % sev if sev else "", name, "(%s)" % pid if pid else "") if b]
         if bits:
-            out.append((" ".join(bits),) + _where(text, finding.get("matched_text")))
-    return out
+            named.append((" ".join(bits), finding.get("matched_text")))
+    folded = _fold(_read(path, _scanned(doc))) if named else ("", [], [])
+    return [(label,) + _where(folded, matched) for label, matched in named[:MOST_SHOWN]], max(0, len(named) - MOST_SHOWN)
 
 
 def _place(line, places):
@@ -265,19 +296,18 @@ def _place(line, places):
     return "line %d" % line if places == 1 else "line %d (first of %d places)" % (line, places)
 
 
-def _describe_findings(doc: dict, path: str) -> str:
+def _describe_findings(shown: list, more: int) -> str:
     """A compact, plain-text finding list for the job summary."""
-    found = _matches(doc, path)
-    lines = ["%s - %s" % (label, _place(line, places)) for label, line, places in found[:MOST_SHOWN]]
-    if len(found) > MOST_SHOWN:
-        lines.append("%d more not shown" % (len(found) - MOST_SHOWN))
+    lines = ["%s - %s" % (label, _place(line, places)) for label, line, places in shown]
+    if more:
+        lines.append("%d more not shown" % more)
     return "\n".join(lines)
 
 
-def _annotations(doc: dict, path: str) -> list:
+def _annotations(shown: list, path: str) -> list:
     """One ::error command per match that is shown, with line= where the line is known."""
     out = []
-    for label, line, places in _matches(doc, path)[:MOST_SHOWN] or [("", None, 0)]:
+    for label, line, places in shown or [("", None, 0)]:
         at = ",line=%d" % line if line else ""
         said = "A Sunglasses rule matched in %s, %s%s. A line to read: an honest file can match too, so this is not proof of an attack." % (
             path, _place(line, places), ": " + label if label else "")

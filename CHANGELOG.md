@@ -2,7 +2,7 @@
 
 ## v1.3.13 — unreleased
 
-**Each match says its file and line.** An annotation is now written for each match, with the file, the line where one can be told, and the name of the rule.
+**Each match says its file and line.** An annotation is now written for each match, with the file, the line where one can be told, and the name of the rule. The line is looked up in the part of the file the scan reads (the first 1 MiB).
 
 - A match the scan read in another form says that no line is given. The line is where the matched words stand in plain writing, and a file can hold them higher up in a disguised form.
 - GitHub shows the first ten error annotations of a step: every file gets its first one before any file gets a second. The summary names up to 20 matches of a file and says how many more there are.

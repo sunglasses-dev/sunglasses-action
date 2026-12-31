@@ -334,6 +334,10 @@ OUT="$(python3 -I "$HERE/where_guard.py" 2>&1)"
 RC=$?
 printf '%s\n' "$OUT"
 check "lines, the cut and no matched text" "see the lines above" "$RC"
+OUT="$(python3 -I "$HERE/where_time_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "the look-up has a bound on its work" "see the lines above" "$RC"
 run where "$HERE/fixtures/threat" - true true
 check "the run carries line= on its annotation" "no line= in the output" "$(printf '%s' "$OUT" | grep -q '^::error file=README.md,line=[0-9]' && echo 0 || echo 1)"
 check "the summary names the line" "no line in the summary" "$(grep -qE ' - line [0-9]+' "$SUMMARY" && echo 0 || echo 1)"
