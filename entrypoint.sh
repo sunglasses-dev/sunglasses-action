@@ -115,6 +115,13 @@ fi
 
 LC_ALL=C sort -z -u "$list" > "$list.u" && mv "$list.u" "$list"
 
+# Before anything is opened: what resolves to a place outside the checkout leaves the list and is reported
+# as not inspected (lib/inside.py).
+"$PY_BIN" -I "$HERE/lib/inside.py" "$list" "$work/incomplete" < /dev/null || {
+  echo "::error::Sunglasses could not check where the files lead. Nothing was inspected."
+  exit 2
+}
+
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 printf '## 😎 Sunglasses — agent file scan\n\n' >> "$summary"
 

@@ -259,6 +259,13 @@ RC=$?
 printf '%s\n' "$OUT"
 check "every such name is scanned and none speaks to the runner" "see the lines above" "$RC"
 
+# --------------------------------------------------------------------- 14 ---
+echo "[14] no file outside the checkout is opened"
+OUT="$(python3 -I "$HERE/inside_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "links and paths that lead out are reported, not read" "see the lines above" "$RC"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]
