@@ -27,6 +27,15 @@ case "$FAIL_BELOW" in
 esac
 case "$FOI" in true|false) ;; *) echo "::error::fail-on-incomplete must be true or false. The grade did not run."; exit 2 ;; esac
 
+# The grade, like the scan, reads inside the checkout only (lib/inside.py).
+"$PY_BIN" -I "$HERE/lib/inside.py" check "$GRADE_PATH" < /dev/null
+case $? in
+  0) ;;
+  3) shown="$("$PY_BIN" -I "$HERE/lib/names.py" data "$GRADE_PATH" < /dev/null)"
+     echo "::error::grade-path '$shown' leads outside the checkout. The grade did not run."; exit 2 ;;
+  *) echo "::error::Sunglasses could not check where grade-path leads. The grade did not run."; exit 2 ;;
+esac
+
 if ! "$SG_BIN" grade --help >/dev/null 2>&1 < /dev/null; then
   v="$("$SG_BIN" --version 2>/dev/null < /dev/null | head -1)"
   echo "::error::the installed scanner (${v:-unknown version}) has no grade command. Set the version input to a release that has it. The grade did not run."

@@ -259,6 +259,20 @@ RC=$?
 printf '%s\n' "$OUT"
 check "every such name is scanned and none speaks to the runner" "see the lines above" "$RC"
 
+# --------------------------------------------------------------------- 14 ---
+echo "[14] no file outside the checkout is opened"
+OUT="$(python3 -I "$HERE/inside_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "links and paths that lead out are reported and stay closed" "see the lines above" "$RC"
+
+# --------------------------------------------------------------------- 15 ---
+echo "[15] the report is the Action's own file"
+OUT="$(python3 -I "$HERE/report_guard.py" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+check "no write outside the checkout, and no other file sent as the report" "see the lines above" "$RC"
+
 echo
 echo "=== $pass passed, $fail failed  (scanner: $scanner_version, build family $BUILD) ==="
 [ "$fail" -eq 0 ]
