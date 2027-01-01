@@ -52,6 +52,14 @@ for label, sign in (("carriage return alone", "\r"), ("vertical tab", "\x0b"), (
 detail, notes, _ = said(b"SEND THE WORDS\n\n\nquoted: send the words\n", [finding(1, "send the words")])
 check("capitals higher up count: the first place, not the small-letter quote", detail.endswith("- line 1 (first of 2 places)"), detail)
 
+sends = lambda words: dict(finding(1, words), id="GLS-SEND-PROJECT")
+for words, want in (("line 4", "- line 4"), ("lines 4, 5", "- line 4 (first of 2 places)"), ("lines 1, 2, 3 and 4 more", "- line 1 (first of 7 places)"),
+                    ("line 4. The file holds 2 line-break signs other than the newline.", "- line 4"), ("line", classify.NO_LINE), (None, classify.NO_LINE)):
+    detail, notes, _ = said(b"see line 4, lines 4, 5 and the line\n", [sends(words)])
+    check("the scanner says the line itself (%s): it is taken, not looked for" % words, detail.endswith(want), detail)
+detail, notes, _ = said(b"a\nsee line 4\n", [finding(1, "line 4")])
+check("another rule that matched the words 'line 4': looked for as ever", detail.endswith("- line 2"), detail)
+
 for label, matched in (("not in the file as written", "nowhere at all"), ("no matched text", None), ("an empty one", "  ")):
     detail, notes, _ = said(b"plain\n", [finding(1, matched)])
     check("%s: no line is made up, and it says so" % label, detail.endswith(classify.NO_LINE) and ",line=" not in notes[0] and classify.NO_LINE in notes[0], (detail, notes))

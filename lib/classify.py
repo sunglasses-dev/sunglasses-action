@@ -267,6 +267,22 @@ def _where(folded, matched):
     return numbers[bisect.bisect_right(starts, first) - 1], text.count(sought, first)
 
 
+# One rule gives its line itself, in the place of the matched text: "line 4", "lines 4, 5" or "lines 1, 2, 3 and 4 more",
+# with a sentence after it where the file holds unusual line-break signs. Those words are the scanner's own and are never
+# looked for in the file: a file that says "line 4" somewhere would answer with that place.
+_SAYS_ITS_LINE = "GLS-SEND-PROJECT"
+_OWN_LINES = re.compile(r"lines? ([1-9][0-9]{0,8}(?:, [1-9][0-9]{0,8})*)(?: and ([1-9][0-9]{0,8}) more)?(?:\.|$)")
+
+
+def _own_line(matched):
+    """(line, places) as the scanner said them, else (None, 0)."""
+    said = _OWN_LINES.match(matched) if isinstance(matched, str) else None
+    if not said:
+        return None, 0
+    lines = said.group(1).split(", ")
+    return int(lines[0]), len(lines) + int(said.group(2) or 0)
+
+
 def _scanned(doc):
     """How far into the file the scan read: its own count where it says it stopped early, else its limit."""
     count = doc.get("bytes_scanned")
@@ -287,9 +303,9 @@ def _matches(doc, path):
         name = finding.get("name") or finding.get("title") or finding.get("category") or ""
         bits = [b for b in ("[%s]" % sev if sev else "", name, "(%s)" % pid if pid else "") if b]
         if bits:
-            named.append((" ".join(bits), finding.get("matched_text")))
+            named.append((" ".join(bits), finding.get("matched_text"), pid == _SAYS_ITS_LINE))
     folded = _fold(_read(path, _scanned(doc))) if named else ("", [], [])
-    return [(label,) + _where(folded, matched) for label, matched in named[:MOST_SHOWN]], max(0, len(named) - MOST_SHOWN)
+    return [(label,) + (_own_line(matched) if own else _where(folded, matched)) for label, matched, own in named[:MOST_SHOWN]], max(0, len(named) - MOST_SHOWN)
 
 
 def _place(line, places):
