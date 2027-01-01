@@ -28,9 +28,9 @@ echo "[g1] exit mapping"
 run 0 "" "" true;  ok "grade 0 -> rc 0" "$([ $RC = 0 ] && echo 0 || echo 1)"
 run 1 C "" true;   ok "grade 1 (fail-below) -> rc 1" "$([ $RC = 1 ] && echo 0 || echo 1)"
 run 3 "" "" true;  ok "grade 3 + fail-on-incomplete true -> rc 1" "$([ $RC = 1 ] && echo 0 || echo 1)"
-run 3 "" "" false; ok "grade 3 + fail-on-incomplete false -> rc 0 with a warning" "$([ $RC = 0 ] && printf '%s' "$OUT" | grep -q '::warning::' && echo 0 || echo 1)"
+run 3 "" "" false; ok "grade 3 + fail-on-incomplete false -> rc 0 with a warning" "$([ $RC = 0 ] && grep -q '::warning::' <<< "$OUT" && echo 0 || echo 1)"
 echo "refused: no such folder" > "$T/errtext"
-run 2 "" "" true;  ok "grade 2 -> rc 1 with the scanner's last error line" "$([ $RC = 1 ] && printf '%s' "$OUT" | grep -q 'refused: no such folder' && echo 0 || echo 1)"
+run 2 "" "" true;  ok "grade 2 -> rc 1 with the scanner's last error line" "$([ $RC = 1 ] && grep -q 'refused: no such folder' <<< "$OUT" && echo 0 || echo 1)"
 run 4 "" "" true;  ok "grade 4 -> rc 1" "$([ $RC = 1 ] && echo 0 || echo 1)"
 : > "$T/errtext"
 
@@ -41,7 +41,7 @@ run 0 F "" true; ok "fail-below F passed as --fail-below F" "$(grep -qx -- '--fa
 
 echo "[g3] a scanner without the grade command"
 OUT="$(FAKE_DIR="$T" FAKE_NO_GRADE=1 SUNGLASSES_BIN="$FAKE" GITHUB_STEP_SUMMARY="$T/summary" bash "$ROOT/grade.sh" 2>&1)"; RC=$?
-ok "rc 2 and the installed version named" "$([ $RC = 2 ] && printf '%s' "$OUT" | grep -q '9.9.9' && echo 0 || echo 1)"
+ok "rc 2 and the installed version named" "$([ $RC = 2 ] && grep -q '9.9.9' <<< "$OUT" && echo 0 || echo 1)"
 
 echo "[g4] the text in the summary is the scanner's, whole, and cannot act as markup"
 run 0 "" "" true
@@ -51,10 +51,10 @@ ok "block = the text byte for byte" "$([ "$body" = "$(cat "$T/text")" ] && echo 
 printf 'Grade: A <img src=x onerror=1> [x](https://evil.example) | a |\nfile `a`.md\nfile ```` b.md\n```\n<script>1</script>\n' > "$T/text"
 run 0 "" "" true
 h="$(grep '^### ' "$T/summary")"
-ok "heading has no raw < > [ ] ( ) | or backtick" "$(printf '%s' "$h" | sed 's/\\[][()|`<>]//g; s/&lt;//g; s/&gt;//g' | grep -q '[<>`|]\|\[\|\]' && echo 1 || echo 0)"
+ok "heading has no raw < > [ ] ( ) | or backtick" "$(grep -q '[<>`|]\|\[\|\]' <<< "$(printf '%s' "$h" | sed 's/\\[][()|`<>]//g; s/&lt;//g; s/&gt;//g')" && echo 1 || echo 0)"
 fence="$(grep -E '^`{3,}text$' "$T/summary" | head -1 | sed 's/text$//')"
 ok "fence (${#fence}) longer than the longest backtick run (4)" "$([ ${#fence} -ge 5 ] && echo 0 || echo 1)"
-ok "the closing fence matches and nothing after the block is unfenced text" "$(tail -1 "$T/summary" | grep -qx "$fence" && echo 0 || echo 1)"
+ok "the closing fence matches and nothing after the block is unfenced text" "$(grep -qx "$fence" <<< "$(tail -1 "$T/summary")" && echo 0 || echo 1)"
 
 echo "[g5] colour is off"
 printf 'Grade: A (100 of 100)\n' > "$T/text"; run 0 "" "" true

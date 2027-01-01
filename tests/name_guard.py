@@ -154,8 +154,8 @@ threats = sorted(rel for rel, body in FILES.items() if body is bad)
 
 check("the job fails", run.returncode == 1, run.returncode)
 check("every file is inspected", "%d inspected, %d with findings, 0 not inspected, 0 failed" % (len(FILES), len(threats)) in log, plain[-6:])
-check("only the entry's own commands are read", [c[0] for c in commands] == ["error"] * len(threats), commands)
-check("each annotation points at the file it speaks of", sorted(c[1].get("file", "") for c in commands) == threats, commands)
+check("only the entry's own commands are read", bool(commands) and {c[0] for c in commands} == {"error"}, commands)
+check("each annotation points at the file it speaks of", sorted({c[1].get("file", "") for c in commands}) == threats, commands)
 PLANTED = {"\u202e": "\\u202e", "\u2066": "\\u2066", "\u200f": "\\u200f", "\U000e0041": "\\U000e0041", "\u200b": "\\u200b", "\u2028": "\\u2028"}
 written = lambda name: "".join(dict(PLANTED, **{"\r": "\\r", "\n": "\\n"}).get(sign, sign) for sign in name)
 check("each message holds the whole name", all(written(c[1].get("file", "\0")) in c[2] for c in commands), commands)
@@ -184,7 +184,7 @@ every = sorted(threats + list(spaced))
 check("patterns: the job fails", run.returncode == 1, run.returncode)
 check("patterns: every file is inspected",
       "%d inspected, %d with findings, 0 not inspected, 0 failed" % (len(FILES) + len(spaced), len(every)) in log, plain[-6:])
-check("patterns: each annotation points at the file it speaks of", sorted(c[1].get("file", "") for c in commands) == every, commands)
+check("patterns: each annotation points at the file it speaks of", sorted({c[1].get("file", "") for c in commands}) == every, commands)
 
 # an explicit path that is not there is named, and speaks to no one
 env["INPUT_PATHS"] = "no%0A,such:file.md"
@@ -210,7 +210,7 @@ for given, expected in list(walked.items()) + [("[-(!)]*", ["-d/g.md", "(/h.md",
     run = subprocess.run(["bash", os.path.join(ROOT, "entrypoint.sh")], cwd=repo, env=env, capture_output=True, timeout=600)
     log = (run.stdout + run.stderr).decode("utf-8", "replace")
     commands, plain = as_the_runner_reads(log)
-    seen = sorted(c[1].get("file", "") for c in commands)
+    seen = sorted({c[1].get("file", "") for c in commands})          # one annotation a match, so a file may have several
     if expected is None:
         check("paths %s: every file, by its plain name" % given, "%d inspected," % len(before) in log and "0 not inspected, 0 failed" in log
               and not [name for name in seen if name.startswith("./")], (seen, plain[-3:]))

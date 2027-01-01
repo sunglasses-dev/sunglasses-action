@@ -82,13 +82,15 @@ The Action reports four separate outcomes, and never folds them together:
 | Outcome | Annotation | Fails the job? |
 |---|---|---|
 | **Inspected, nothing found** | none | no |
-| **Finding** | `::error … A Sunglasses rule matched in <file>: a line to read` | yes, unless `fail-on-threat: false` |
+| **Finding** | `::error … A Sunglasses rule matched in <file>, line N: <rule>`, one per match, up to 20 a file; a match the scan read in another form says that no line is given | yes, unless `fail-on-threat: false` |
 | **Not inspected** (archive, file over the scanner's 1 MB limit, unsupported binary, path not found, a link that could not be followed, a folder that could not be listed, a pipe or other thing that is not a file) | `::warning … not inspected: <reason>` | yes, unless `fail-on-incomplete: false` |
 | **Scan failed** (the scanner errored or crashed) | `::error … could not scan … It was NOT inspected` | **always** |
 
 A file that was read only in part, with a match in that part, is both **Finding** and **Not inspected**: the match is shown, the file is listed with the scanner's reason, and either `fail-on-threat` or `fail-on-incomplete` fails the job for it. It counts as "with findings" and as "not inspected", and not as "inspected".
 
 A green check means *"every file we were asked to read, we read, and nothing fired"*. It does not mean "this repository is safe" — no scanner can promise that, and this one does not.
+
+The line is where the matched words stand in plain writing, in the part of the file the scan reads (the first 1 MiB). A file can hold them higher up in a disguised form, so read the file, not only that line.
 
 **A finding is a line to read, not proof of an attack.** Honest files match rules too, above all files that write about attacks or about running commands. Read the line, then decide. Before v1.3.1 the Action called every finding an agent-targeted injection, which said more than a matched rule can say. A file we could not open, or one the scanner failed on, is never reported as a finding.
 

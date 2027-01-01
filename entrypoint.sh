@@ -36,6 +36,7 @@ list="$work/list"
 : > "$work/incomplete"
 : > "$work/errors"
 : > "$work/notes"
+: > "$work/later"
 
 # A file name may hold any sign, a line break too: it is never printed raw. See lib/names.py.
 shown() { "$PY_BIN" -I "$HERE/lib/names.py" "$1" "$2" < /dev/null; }
@@ -144,7 +145,15 @@ while IFS= read -r -d '' f; do
     threat)
       threats=$((threats + 1))
       printf '%s\t%s\n' "$(shown markdown "$f")" "$(shown markdown "${reason:-finding}")" >> "$work/threats"
-      echo "::error file=$(shown property "$f")::A Sunglasses rule matched in $(shown data "$f"): a line to read. An honest file can match too, so this is not proof of an attack."
+      # GitHub shows the first ten error annotations of a step: every file gets its first one before any
+      # file gets a second.
+      printf '%s' "$verdict" | "$PY_BIN" -I -c 'import json,sys;sys.stdout.buffer.write("".join(a+"\n" for a in json.load(sys.stdin).get("annotations") or []).encode("utf-8","surrogateescape"))' > "$work/these" 2>/dev/null
+      if [ -s "$work/these" ]; then
+        head -n 1 "$work/these"
+        tail -n +2 "$work/these" >> "$work/later"
+      else
+        echo "::error file=$(shown property "$f")::A Sunglasses rule matched in $(shown data "$f"): a line to read. An honest file can match too, so this is not proof of an attack."
+      fi
       # SARIF only for real findings. A file we could not inspect must never
       # arrive in the security tab as an alert -- see lib/merge_sarif.py.
       # The running threat count leads the name, so two different paths that
@@ -179,6 +188,7 @@ while IFS= read -r -d '' f; do
       ;;
   esac
 done < "$list"
+cat "$work/later"
 
 # A run with zero results (not an empty runs array) is what lets code scanning
 # clear alerts we reported on a previous commit.
