@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.13 — unreleased
+## v1.3.13 — 2026-12-31
 
 **Each match says its file and line.** An annotation is now written for each match, up to 20 a file, with the file, the line where one can be told, and the name of the rule. The line is looked up in the part of the file the scan reads (the first 1 MiB).
 
