@@ -224,7 +224,7 @@ _LONGEST_LOOKED_UP = 200
 
 
 def _read(path, limit):
-    """The first `limit` signs of the file with one kind of line break, or "" when it cannot be read as a file."""
+    """The first `limit` signs of the file as written, or "" when it cannot be read as a file."""
     try:
         if not os.path.isfile(path):
             return ""
@@ -232,12 +232,14 @@ def _read(path, limit):
             text = handle.read(4 * limit).decode("utf-8", "replace")[:limit]  # a sign is at most 4 bytes
     except OSError:
         return ""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    return text
 
 
 def _fold(text):
     """(folded, starts, numbers): the text in small letters with every run of blanks and line breaks as one space,
-    and for each line that holds a word, where it starts in that and which line of the file it is."""
+    and for each line that holds a word, where it starts in that and which line of the file it is. A line ends at a
+    newline and nowhere else, as an editor and the scanner count them: a carriage return alone, a form feed or a
+    Unicode line sign is a blank between words and moves no number."""
     parts, starts, numbers, at = [], [], [], 0
     for number, line in enumerate(text.split("\n"), 1):
         words = " ".join(line.lower().split())

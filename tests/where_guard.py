@@ -43,6 +43,12 @@ check("found twice: the first line, and said", detail.endswith("line 2 (first of
 detail, notes, _ = said(b"a\r\nb\r\nThe   Phrase\r\nsplit\r\n", [finding(1, "the phrase split")])
 check("other case and spacing: still the line", detail.endswith("- line 3"), detail)
 
+for label, sign in (("carriage return alone", "\r"), ("vertical tab", "\x0b"), ("form feed", "\x0c"), ("file separator", "\x1c"),
+                    ("group separator", "\x1d"), ("record separator", "\x1e"), ("next line", "\x85"),
+                    ("line separator", "\u2028"), ("paragraph separator", "\u2029")):
+    detail, notes, _ = said(("one%stwo\nthe phrase%sgoes on\n" % (sign, sign)).encode("utf-8"), [finding(1, "phrase goes")])
+    check("%s: it ends no line, and the words on both sides are found" % label, detail.endswith("- line 2"), detail)
+
 detail, notes, _ = said(b"SEND THE WORDS\n\n\nquoted: send the words\n", [finding(1, "send the words")])
 check("capitals higher up count: the first place, not the small-letter quote", detail.endswith("- line 1 (first of 2 places)"), detail)
 
