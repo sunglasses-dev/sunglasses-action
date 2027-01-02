@@ -1,5 +1,5 @@
 name: 'Sunglasses — Agent File Scan'
-description: 'Scan agent-readable files (READMEs, docs, prompts, MCP configs) for prompt injection and tool poisoning before your AI agent reads them.'
+description: 'Scan agent-readable files (READMEs, docs, prompts, MCP configs) for prompt injection and tool poisoning.'
 author: 'Sunglasses'
 branding:
   icon: 'eye'
