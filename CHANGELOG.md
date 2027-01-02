@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.15 — unreleased
+## v1.3.15 — 2027-01-02
 
 **The description in `action.yml` is shorter: 104 characters instead of 136.** GitHub Marketplace takes a description of fewer than 125. Nothing else in the Action changed: the same code, the same inputs and the same default scanner version, `==0.6.51`.
 
