@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.14 — unreleased
+## v1.3.14 — 2027-01-02
 
 **The default scanner version is now `==0.6.51`.** From 0.6.46 to 0.6.51 the rules of the text scan did not change, so the scan finds what it found before. What changed is the grade, for workflows that set `grade: true`: it opens more of the scripts a project's settings start, and when a limit cuts a run short it says "not finished" and shows no score. A folder that graded `A` can read lower than on 0.6.46: open the line it shows and check what it runs.
 
