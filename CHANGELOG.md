@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.14 — 2027-01-02
+
+**The default scanner version is now `==0.6.51`.** From 0.6.46 to 0.6.51 the rules of the text scan did not change, so the scan finds what it found before. What changed is the grade, for workflows that set `grade: true`: it opens more of the scripts a project's settings start, and when a limit cuts a run short it says "not finished" and shows no score. A folder that graded `A` can read lower than on 0.6.46: open the line it shows and check what it runs.
+
+**The line of one rule is now right.** For a line that sends the project's files to an address, the scanner gives the line itself. v1.3.13 did not read it: it said that no line was given, or named another line of the file that held the same words. The Action now shows the line the scanner gives.
+
+**The line of a match counts newlines only.** In v1.3.13 a carriage return alone was counted as the end of a line too, so in a file that holds one the number could differ from the one git gives. Files with Windows line ends read as before. What passes and what fails does not change.
+
 ## v1.3.13 — 2026-12-31
 
 **Each match says its file and line.** An annotation is now written for each match, up to 20 a file, with the file, the line where one can be told, and the name of the rule. The line is looked up in the part of the file the scan reads (the first 1 MiB).
